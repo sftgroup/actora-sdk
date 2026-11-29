@@ -6850,25 +6850,6 @@ var A2AClient = class {
   }
 };
 
-// src/payment/period-client.ts
-var PeriodClient = class {
-  constructor(opts) {
-    this.opts = opts;
-  }
-  opts;
-  async charge(authorizationId) {
-    return request(
-      this.opts.baseUrl,
-      "/api/v1/payments/period/charge",
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ authorizationId }) },
-      this.opts.accessToken
-    );
-  }
-  async authorization(authorizationId) {
-    return request(this.opts.baseUrl, `/api/v1/payments/period/authorization?authorizationId=${encodeURIComponent(authorizationId)}`, void 0, this.opts.accessToken);
-  }
-};
-
 // src/payment/index.ts
 var PAYMENT_VERSION = "0.3.1";
 
@@ -7572,6 +7553,58 @@ async function submitSubscriptionSettlement(baseUrl, input, accessToken) {
 // src/reputation/index.ts
 var REPUTATION_VERSION = "0.2.0";
 
+// src/chains/index.ts
+var CHAIN_DEFS = {
+  bsc: {
+    key: "bsc",
+    chainId: 56,
+    label: "BNB Smart Chain",
+    shortLabel: "BSC",
+    nativeSymbol: "BNB",
+    explorerUrl: "https://bscscan.com",
+    testnet: false
+  },
+  ethereum: {
+    key: "ethereum",
+    chainId: 1,
+    label: "Ethereum",
+    shortLabel: "ETH",
+    nativeSymbol: "ETH",
+    explorerUrl: "https://etherscan.io",
+    testnet: false
+  },
+  base: {
+    key: "base",
+    chainId: 8453,
+    label: "Base",
+    shortLabel: "Base",
+    nativeSymbol: "ETH",
+    explorerUrl: "https://basescan.org",
+    testnet: false
+  },
+  sepolia: {
+    key: "sepolia",
+    chainId: 11155111,
+    label: "Sepolia",
+    shortLabel: "Sepolia",
+    nativeSymbol: "ETH",
+    explorerUrl: "https://sepolia.etherscan.io",
+    testnet: true
+  }
+};
+var CHAIN_ID_BY_KEY = {
+  bsc: CHAIN_DEFS.bsc.chainId,
+  ethereum: CHAIN_DEFS.ethereum.chainId,
+  base: CHAIN_DEFS.base.chainId,
+  sepolia: CHAIN_DEFS.sepolia.chainId
+};
+var KEY_BY_CHAIN_ID = {
+  [CHAIN_DEFS.bsc.chainId]: "bsc",
+  [CHAIN_DEFS.ethereum.chainId]: "ethereum",
+  [CHAIN_DEFS.base.chainId]: "base",
+  [CHAIN_DEFS.sepolia.chainId]: "sepolia"
+};
+
 // src/config/config.ts
 var CONFIG_ABI = {
   setConfig: {
@@ -7597,20 +7630,16 @@ var CONFIG_ABI = {
   }
 };
 var NOT_DEPLOYED = "0x0000000000000000000000000000000000000000";
-var KNOWN_CHAINS = {
+var CONTRACTS_BY_KEY = {
   // Sepolia Testnet
   // v3 (deployed 2026-07-13): platformFee=250bps(2.5%), ReentrancyGuard, audit fixes
-  11155111: {
-    chainId: 11155111,
-    contracts: {
-      identityRegistry: "0xe94ad380d3F8d08a7590eda0C84f354a93F96e5F",
-      subscriptionManager: "0xC15fE80b9d800abb72121F353a6ae6d6E9077E63",
-      a2aProtocolRegistry: "0x309C7447d89f3087A9924BB686d88df020F7e9cB",
-      reputationRegistry: "0xeb6B410ea71b8d9dA0c96f6A91d35027CE143DC9",
-      configurationRegistry: NOT_DEPLOYED,
-      multiEndpointRegistry: NOT_DEPLOYED
-    },
-    ipfsGateways: ["ipfs.io", "gateway.pinata.cloud", "dweb.link", "cf-ipfs.com"]
+  sepolia: {
+    identityRegistry: "0xe94ad380d3F8d08a7590eda0C84f354a93F96e5F",
+    subscriptionManager: "0xC15fE80b9d800abb72121F353a6ae6d6E9077E63",
+    a2aProtocolRegistry: "0x309C7447d89f3087A9924BB686d88df020F7e9cB",
+    reputationRegistry: "0xeb6B410ea71b8d9dA0c96f6A91d35027CE143DC9",
+    configurationRegistry: NOT_DEPLOYED,
+    multiEndpointRegistry: NOT_DEPLOYED
   },
   // BNB Smart Chain (BSC) Mainnet
   // Chain ID 56, EIP-1559, gas token BNB
@@ -7618,48 +7647,50 @@ var KNOWN_CHAINS = {
   // 付费层 2026-10-24 换代（DeployCanonicalExtensions.s.sol，block 129441669）：
   //   SM / A2A 为新版（订阅即分账），身份层仍绑 legacy identity（未迁移 canonical）。
   // Explorer: https://bscscan.com
-  56: {
-    chainId: 56,
-    contracts: {
-      identityRegistry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
-      subscriptionManager: "0x5a36150C5865B4dA16218724a1c5668561E4d981",
-      a2aProtocolRegistry: "0x97cad48D250C00A394449A5E613773e82b20089D",
-      reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
-      configurationRegistry: NOT_DEPLOYED,
-      multiEndpointRegistry: NOT_DEPLOYED
-    },
-    ipfsGateways: ["ipfs.io", "gateway.pinata.cloud", "dweb.link", "cf-ipfs.com"],
-    rpcUrl: "https://bsc-rpc.publicnode.com"
+  bsc: {
+    identityRegistry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
+    subscriptionManager: "0x5a36150C5865B4dA16218724a1c5668561E4d981",
+    a2aProtocolRegistry: "0x97cad48D250C00A394449A5E613773e82b20089D",
+    reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
+    configurationRegistry: NOT_DEPLOYED,
+    multiEndpointRegistry: NOT_DEPLOYED
   },
   // ── Ethereum Mainnet — 已开通（付费层 2026-10-24 换代，block 26259798）──
-  1: {
-    chainId: 1,
-    contracts: {
-      identityRegistry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
-      subscriptionManager: "0xF3D14ac4D51BC4B7354838af3137248476D540BD",
-      a2aProtocolRegistry: "0x5a36150C5865B4dA16218724a1c5668561E4d981",
-      reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
-      configurationRegistry: NOT_DEPLOYED,
-      multiEndpointRegistry: NOT_DEPLOYED
-    },
-    ipfsGateways: ["ipfs.io", "gateway.pinata.cloud", "dweb.link", "cf-ipfs.com"],
-    rpcUrl: "https://ethereum-rpc.publicnode.com"
+  ethereum: {
+    identityRegistry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
+    subscriptionManager: "0xF3D14ac4D51BC4B7354838af3137248476D540BD",
+    a2aProtocolRegistry: "0x5a36150C5865B4dA16218724a1c5668561E4d981",
+    reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
+    configurationRegistry: NOT_DEPLOYED,
+    multiEndpointRegistry: NOT_DEPLOYED
   },
   // ── Base — 已开通（付费层 2026-10-24 换代，block 53011518）──
-  8453: {
-    chainId: 8453,
-    contracts: {
-      identityRegistry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
-      subscriptionManager: "0x41A42cDe1bd7AA39a9beB3745Ae08f50e8656B36",
-      a2aProtocolRegistry: "0x88cce24854505e2d3DC8625a0Bf27Cca10f901C1",
-      reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
-      configurationRegistry: NOT_DEPLOYED,
-      multiEndpointRegistry: NOT_DEPLOYED
-    },
-    ipfsGateways: ["ipfs.io", "gateway.pinata.cloud", "dweb.link", "cf-ipfs.com"],
-    rpcUrl: "https://base-rpc.publicnode.com"
+  base: {
+    identityRegistry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
+    subscriptionManager: "0x41A42cDe1bd7AA39a9beB3745Ae08f50e8656B36",
+    a2aProtocolRegistry: "0x88cce24854505e2d3DC8625a0Bf27Cca10f901C1",
+    reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
+    configurationRegistry: NOT_DEPLOYED,
+    multiEndpointRegistry: NOT_DEPLOYED
   }
 };
+var RPC_BY_KEY = {
+  bsc: "https://bsc-rpc.publicnode.com",
+  ethereum: "https://ethereum-rpc.publicnode.com",
+  base: "https://base-rpc.publicnode.com"
+};
+var IPFS_GATEWAYS = ["ipfs.io", "gateway.pinata.cloud", "dweb.link", "cf-ipfs.com"];
+var KNOWN_CHAINS = Object.fromEntries(
+  Object.keys(CONTRACTS_BY_KEY).map((key) => [
+    CHAIN_ID_BY_KEY[key],
+    {
+      chainId: CHAIN_ID_BY_KEY[key],
+      contracts: CONTRACTS_BY_KEY[key],
+      ipfsGateways: IPFS_GATEWAYS,
+      ...RPC_BY_KEY[key] ? { rpcUrl: RPC_BY_KEY[key] } : {}
+    }
+  ])
+);
 var ConfigurationRegistry = class {
   address;
   publicClient;
@@ -8771,7 +8802,6 @@ export {
   PassportApiError,
   PassportClient,
   PaymentsClient2 as PaymentsClient,
-  PeriodClient,
   PrfError,
   REGISTRY_VERSION,
   REPUTATION_VERSION,

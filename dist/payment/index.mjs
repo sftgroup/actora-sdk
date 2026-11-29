@@ -258,32 +258,12 @@ var A2AClient = class {
   }
 };
 
-// src/payment/period-client.ts
-var PeriodClient = class {
-  constructor(opts) {
-    this.opts = opts;
-  }
-  opts;
-  async charge(authorizationId) {
-    return request(
-      this.opts.baseUrl,
-      "/api/v1/payments/period/charge",
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ authorizationId }) },
-      this.opts.accessToken
-    );
-  }
-  async authorization(authorizationId) {
-    return request(this.opts.baseUrl, `/api/v1/payments/period/authorization?authorizationId=${encodeURIComponent(authorizationId)}`, void 0, this.opts.accessToken);
-  }
-};
-
 // src/payment/index.ts
 var PAYMENT_VERSION = "0.3.1";
 export {
   A2AClient,
   PAYMENT_VERSION,
   PaymentsClient2 as PaymentsClient,
-  PeriodClient,
   SubscriptionPayments,
   TenantPlanPayments,
   X402Client

@@ -26,16 +26,16 @@ export type {
 // 0.20.6: 包名由已退役的 `@0xinfrax/payments` 迁到 `@keelcodes/payments ^0.3.1`
 // （公开 API 逐字节一致，仅品牌/命名空间变更）；gateway 早已使用该包。
 //
-// R17.5: @keelcodes/payments@0.1.2 removed the a2a and period rails from the
-// generic engine, so Actora self-hosted both (services/payments-a2a-period.ts).
-// R17.6: @keelcodes/payments@0.1.3 restored both rails inside the engine. The
-// gateway now delegates to the module rails while keeping the HTTP contract
-// identical, so A2AClient / PeriodClient keep their public signatures and
-// B-side callers see zero change.
+// R17.5: @keelcodes/payments@0.1.2 removed the a2a rail from the generic
+// engine, so Actora self-hosted it (services/payments-a2a.ts).
+// R17.6: @keelcodes/payments@0.1.3 restored the rail inside the engine. The
+// gateway now delegates to the module rail while keeping the HTTP contract
+// identical, so A2AClient keeps its public signature and B-side callers see
+// zero change.
+// 2026-11-10: period 预付授权轨（PeriodClient）下线，不再导出。
 // 0.3.0：@keelcodes/payments 移除 MPP（以及 fiat/Stripe）两条 rail，MPPClient 不再导出。
 export { X402Client, PaymentsClient } from '@keelcodes/payments'
 export { A2AClient } from './a2a-client'
-export { PeriodClient } from './period-client'
 export type { ClientOptions } from '@keelcodes/payments'
 
 // P6.2 spend policy / session 授权已于 2026-11-08 随 AA 下线移除

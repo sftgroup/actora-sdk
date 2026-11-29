@@ -6,6 +6,7 @@
 
 import { stringToHex, hexToString } from 'viem'
 import type { PublicClient, WalletClient, Address, Hash } from 'viem'
+import { CHAIN_ID_BY_KEY, type ChainKey } from '../chains'
 
 const CONFIG_ABI = {
   setConfig: {
@@ -69,21 +70,20 @@ const NOT_DEPLOYED: Address = '0x0000000000000000000000000000000000000000'
  * `0x8004BAa1…9b63`（三链同地址）；legacy 自研注册表仅剩 Sepolia 测试网。
  * `ReputationRegistry` 适配器会按 `getReputationSummary` 是否存在自动识别
  * legacy / standard 两种实现，故地址切换不需要业务侧改代码。
+ *
+ * key 的取值与 `CHAIN_DEFS`（`@actora/sdk/chains`）一致；chainId 统一由
+ * `CHAIN_ID_BY_KEY` 提供，避免 chainId 与链 key 各维护一份。
  */
-export const KNOWN_CHAINS: Record<number, ChainConfig> = {
+const CONTRACTS_BY_KEY: Record<ChainKey, ChainConfig['contracts']> = {
   // Sepolia Testnet
   // v3 (deployed 2026-07-13): platformFee=250bps(2.5%), ReentrancyGuard, audit fixes
-  11155111: {
-    chainId: 11155111,
-    contracts: {
-      identityRegistry: '0xe94ad380d3F8d08a7590eda0C84f354a93F96e5F',
-      subscriptionManager: '0xC15fE80b9d800abb72121F353a6ae6d6E9077E63',
-      a2aProtocolRegistry: '0x309C7447d89f3087A9924BB686d88df020F7e9cB',
-      reputationRegistry: '0xeb6B410ea71b8d9dA0c96f6A91d35027CE143DC9',
-      configurationRegistry: NOT_DEPLOYED,
-      multiEndpointRegistry: NOT_DEPLOYED,
-    },
-    ipfsGateways: ['ipfs.io', 'gateway.pinata.cloud', 'dweb.link', 'cf-ipfs.com'],
+  sepolia: {
+    identityRegistry: '0xe94ad380d3F8d08a7590eda0C84f354a93F96e5F',
+    subscriptionManager: '0xC15fE80b9d800abb72121F353a6ae6d6E9077E63',
+    a2aProtocolRegistry: '0x309C7447d89f3087A9924BB686d88df020F7e9cB',
+    reputationRegistry: '0xeb6B410ea71b8d9dA0c96f6A91d35027CE143DC9',
+    configurationRegistry: NOT_DEPLOYED,
+    multiEndpointRegistry: NOT_DEPLOYED,
   },
 
   // BNB Smart Chain (BSC) Mainnet
@@ -92,49 +92,56 @@ export const KNOWN_CHAINS: Record<number, ChainConfig> = {
   // 付费层 2026-10-24 换代（DeployCanonicalExtensions.s.sol，block 129441669）：
   //   SM / A2A 为新版（订阅即分账），身份层仍绑 legacy identity（未迁移 canonical）。
   // Explorer: https://bscscan.com
-  56: {
-    chainId: 56,
-    contracts: {
-      identityRegistry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432',
-      subscriptionManager: '0x5a36150C5865B4dA16218724a1c5668561E4d981',
-      a2aProtocolRegistry: '0x97cad48D250C00A394449A5E613773e82b20089D',
-      reputationRegistry: '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63',
-      configurationRegistry: NOT_DEPLOYED,
-      multiEndpointRegistry: NOT_DEPLOYED,
-    },
-    ipfsGateways: ['ipfs.io', 'gateway.pinata.cloud', 'dweb.link', 'cf-ipfs.com'],
-    rpcUrl: 'https://bsc-rpc.publicnode.com',
+  bsc: {
+    identityRegistry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432',
+    subscriptionManager: '0x5a36150C5865B4dA16218724a1c5668561E4d981',
+    a2aProtocolRegistry: '0x97cad48D250C00A394449A5E613773e82b20089D',
+    reputationRegistry: '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63',
+    configurationRegistry: NOT_DEPLOYED,
+    multiEndpointRegistry: NOT_DEPLOYED,
   },
 
   // ── Ethereum Mainnet — 已开通（付费层 2026-10-24 换代，block 26259798）──
-  1: {
-    chainId: 1,
-    contracts: {
-      identityRegistry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432',
-      subscriptionManager: '0xF3D14ac4D51BC4B7354838af3137248476D540BD',
-      a2aProtocolRegistry: '0x5a36150C5865B4dA16218724a1c5668561E4d981',
-      reputationRegistry: '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63',
-      configurationRegistry: NOT_DEPLOYED,
-      multiEndpointRegistry: NOT_DEPLOYED,
-    },
-    ipfsGateways: ['ipfs.io', 'gateway.pinata.cloud', 'dweb.link', 'cf-ipfs.com'],
-    rpcUrl: 'https://ethereum-rpc.publicnode.com',
+  ethereum: {
+    identityRegistry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432',
+    subscriptionManager: '0xF3D14ac4D51BC4B7354838af3137248476D540BD',
+    a2aProtocolRegistry: '0x5a36150C5865B4dA16218724a1c5668561E4d981',
+    reputationRegistry: '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63',
+    configurationRegistry: NOT_DEPLOYED,
+    multiEndpointRegistry: NOT_DEPLOYED,
   },
   // ── Base — 已开通（付费层 2026-10-24 换代，block 53011518）──
-  8453: {
-    chainId: 8453,
-    contracts: {
-      identityRegistry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432',
-      subscriptionManager: '0x41A42cDe1bd7AA39a9beB3745Ae08f50e8656B36',
-      a2aProtocolRegistry: '0x88cce24854505e2d3DC8625a0Bf27Cca10f901C1',
-      reputationRegistry: '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63',
-      configurationRegistry: NOT_DEPLOYED,
-      multiEndpointRegistry: NOT_DEPLOYED,
-    },
-    ipfsGateways: ['ipfs.io', 'gateway.pinata.cloud', 'dweb.link', 'cf-ipfs.com'],
-    rpcUrl: 'https://base-rpc.publicnode.com',
+  base: {
+    identityRegistry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432',
+    subscriptionManager: '0x41A42cDe1bd7AA39a9beB3745Ae08f50e8656B36',
+    a2aProtocolRegistry: '0x88cce24854505e2d3DC8625a0Bf27Cca10f901C1',
+    reputationRegistry: '0x8004BAa17C55a88189AE136b182e5fdA19dE9b63',
+    configurationRegistry: NOT_DEPLOYED,
+    multiEndpointRegistry: NOT_DEPLOYED,
   },
 }
+
+/** 链 key → RPC（Sepolia 未配置，调用方需自行补充）。 */
+const RPC_BY_KEY: Partial<Record<ChainKey, string>> = {
+  bsc: 'https://bsc-rpc.publicnode.com',
+  ethereum: 'https://ethereum-rpc.publicnode.com',
+  base: 'https://base-rpc.publicnode.com',
+}
+
+const IPFS_GATEWAYS = ['ipfs.io', 'gateway.pinata.cloud', 'dweb.link', 'cf-ipfs.com']
+
+/** chainId → 链配置（chainId 全部来自链注册表，不在此处重复写数字）。 */
+export const KNOWN_CHAINS: Record<number, ChainConfig> = Object.fromEntries(
+  (Object.keys(CONTRACTS_BY_KEY) as ChainKey[]).map((key) => [
+    CHAIN_ID_BY_KEY[key],
+    {
+      chainId: CHAIN_ID_BY_KEY[key],
+      contracts: CONTRACTS_BY_KEY[key],
+      ipfsGateways: IPFS_GATEWAYS,
+      ...(RPC_BY_KEY[key] ? { rpcUrl: RPC_BY_KEY[key] } : {}),
+    } satisfies ChainConfig,
+  ]),
+) as Record<number, ChainConfig>
 
 // ── Config Registry ────────────────────────────────────────────────────────
 

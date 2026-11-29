@@ -152,24 +152,7 @@ declare class A2AClient {
     }>;
 }
 
-/** Period-authorization client (P4): charge a period / read state. */
-declare class PeriodClient {
-    private opts;
-    constructor(opts: ClientOptions);
-    charge(authorizationId: string): Promise<{
-        renewed: boolean;
-        remainingWei: string;
-    }>;
-    authorization(authorizationId: string): Promise<{
-        id: string;
-        owner: string;
-        remainingWei: string;
-        periods: number;
-        status: string;
-    }>;
-}
-
 /** 对齐的通用支付引擎版本（`@keelcodes/payments`）。 */
 declare const PAYMENT_VERSION = "0.3.1";
 
-export { A2AClient, type BuyTenantPlanInput, type BuyTenantPlanResult, PAYMENT_VERSION, type PaySubscriptionInput, type PaySubscriptionResult, PeriodClient, type SubscriptionPaymentMethod, SubscriptionPayments, type SubscriptionPaymentsConfig, type TenantPlanPaymentMethod, TenantPlanPayments, type TenantPlanPaymentsConfig, type X402Info };
+export { A2AClient, type BuyTenantPlanInput, type BuyTenantPlanResult, PAYMENT_VERSION, type PaySubscriptionInput, type PaySubscriptionResult, type SubscriptionPaymentMethod, SubscriptionPayments, type SubscriptionPaymentsConfig, type TenantPlanPaymentMethod, TenantPlanPayments, type TenantPlanPaymentsConfig, type X402Info };

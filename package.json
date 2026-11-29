@@ -1,10 +1,15 @@
 {
   "name": "@actora/sdk",
-  "version": "0.25.0",
+  "version": "0.27.2",
   "description": "Actora — Decentralized AI Agent SDK with ReAct AgentLoop + Multi-Tenant LLM Providers",
   "main": "dist/index.js",
   "types": "dist/index.d.mts",
   "module": "dist/index.mjs",
+  "typesVersions": {
+    "*": {
+      "auth": ["dist/auth/index.d.ts"]
+    }
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.mts",
@@ -15,6 +20,16 @@
       "types": "./dist/core/index.d.mts",
       "import": "./dist/core/index.mjs",
       "require": "./dist/core/index.js"
+    },
+    "./chains": {
+      "types": "./dist/chains/index.d.mts",
+      "import": "./dist/chains/index.mjs",
+      "require": "./dist/chains/index.js"
+    },
+    "./auth": {
+      "types": "./dist/auth/index.d.mts",
+      "import": "./dist/auth/index.mjs",
+      "require": "./dist/auth/index.js"
     },
     "./react": {
       "types": "./dist/react/index.d.mts",
@@ -101,7 +116,7 @@
     "examples"
   ],
   "scripts": {
-    "build": "tsup src/index.ts src/core/index.ts src/react/index.ts src/endpoint/index.ts src/agent-loop/index.ts src/llm/index.ts src/ipfs/index.ts src/memory/index.ts src/traces/index.ts src/skills/index.ts src/conversation/index.ts src/passport/index.ts src/payment/index.ts src/subscription/index.ts src/a2a/index.ts src/reputation/index.ts src/proofs/index.ts --format cjs,esm --dts --clean --sourcemap --splitting false --out-dir dist",
+    "build": "tsup src/index.ts src/core/index.ts src/chains/index.ts src/auth/index.ts src/react/index.ts src/endpoint/index.ts src/agent-loop/index.ts src/llm/index.ts src/ipfs/index.ts src/memory/index.ts src/traces/index.ts src/skills/index.ts src/conversation/index.ts src/passport/index.ts src/payment/index.ts src/subscription/index.ts src/a2a/index.ts src/reputation/index.ts src/proofs/index.ts --format cjs,esm --dts --clean --sourcemap --splitting false --out-dir dist",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

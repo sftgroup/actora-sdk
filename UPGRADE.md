@@ -4,6 +4,50 @@
 > （`/spend-policy/*`、`/a2a/session-key/info`）与 `POST /a2a/tasks/:id/resume`。本文件中描述这些
 > 能力的旧版本升级说明仅作历史记录；新接入请使用「加密货币直付 / Stripe 订阅 + x402 按次直付」。
 
+## v0.26.0 → v0.27.2（2026-11-14，**无破坏性变更**）
+
+> 主题：**新增登录消息子路径 `@actora/sdk/auth`**（SIWE-lite，EIP-4361 兼容子集）。
+> 前端、网关、移动端共用同一套消息构造 / 解析 / 校验，避免三份实现漂移。
+
+- **新增导出**：`@actora/sdk/auth` →
+  `AUTH_MESSAGE_VERSION`（=2，供 `X-Auth-Version` 头）、`AUTH_VERSION_HEADER`、
+  `SIWE_VERSION`、`SIWE_STATEMENT`、`LEGACY_AUTH_PREFIX`、`SIWE_MAX_CLOCK_SKEW_MS`、
+  `buildSiweMessage()`、`parseSiweMessage()`、`validateSiweMessage()`、
+  `buildLegacyAuthMessage()`、`isLegacyAuthMessage()`，以及类型
+  `SiweMessageParams` / `ParsedSiweMessage`。
+- **消息格式**（不含 Chain ID，切链不触发重登）：
+  ```
+  <domain> wants you to sign in with your Ethereum account:
+  <address>
+
+  Sign in to Actora. This request will not trigger a blockchain transaction or cost any gas.
+
+  URI: <origin>
+  Version: 1
+  Nonce: <nonce>
+  Issued At: <ISO-8601>
+  ```
+- **兼容期**：网关同时接受旧格式 `actora:auth:<timestamp>:<nonce>`；客户端签名 SIWE 消息时
+  需带 `X-Auth-Version: 2`，未带该头按旧格式验签。稳定一个发布周期后下线旧格式。
+- **0.27.2 补丁**：为 `moduleResolution: "node"`（CommonJS）的消费方补充 `typesVersions`
+  映射，`@actora/sdk/auth` 的类型在该模式下也可解析；`exports` 行为不变。
+  （0.27.1 发布流程异常未上架，改用 0.27.2，内容相同。）
+
+## v0.25.0 → v0.26.0（2026-11-13，**无破坏性变更**）
+
+> 主题：**新增链注册表子路径 `@actora/sdk/chains`**，作为链 key / chainId / 展示名 /
+> 原生币 / 区块浏览器 / 测试链标记的单一事实源。各端（前端、网关、移动端）由此派生自己的
+> 启用链集合与 UI 链列表，不再各自维护一份 chainId 映射。
+
+- **新增导出**：`@actora/sdk/chains` →
+  `ChainKey`（`'bsc' | 'ethereum' | 'base' | 'sepolia'`）、`ChainDef`、`CHAIN_DEFS`、
+  `ALL_CHAIN_KEYS`、`PUBLIC_CHAIN_KEYS`、`DEFAULT_CHAIN_KEY`、`CHAIN_ID_BY_KEY`、
+  `KEY_BY_CHAIN_ID`。
+- **内部调整**：`KNOWN_CHAINS` 的 chainId 改为从 `CHAIN_ID_BY_KEY` 派生（键与取值不变，
+  Sepolia 测试网条目保留），对外可直接替换，无需改调用代码。
+- **注意**：根入口 `@actora/sdk` 的 `ChainKey`（来自 `./payment`，类型为 `string`）
+  含义不同 —— 需要具体链枚举时请从 `@actora/sdk/chains` 引入，避免同名类型混用。
+
 ## v0.24.1 → v0.25.0（2026-11-08，**破坏性变更**）
 
 > 主题：**移除 AA（ERC-4337）相关的客户端 API**。平台已下线自动续订、按次 session 授权与

@@ -23,7 +23,6 @@ __export(payment_exports, {
   A2AClient: () => A2AClient,
   PAYMENT_VERSION: () => PAYMENT_VERSION,
   PaymentsClient: () => import_payments3.PaymentsClient,
-  PeriodClient: () => PeriodClient,
   SubscriptionPayments: () => SubscriptionPayments,
   TenantPlanPayments: () => TenantPlanPayments,
   X402Client: () => import_payments3.X402Client
@@ -290,25 +289,6 @@ var A2AClient = class {
   }
 };
 
-// src/payment/period-client.ts
-var PeriodClient = class {
-  constructor(opts) {
-    this.opts = opts;
-  }
-  opts;
-  async charge(authorizationId) {
-    return request(
-      this.opts.baseUrl,
-      "/api/v1/payments/period/charge",
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ authorizationId }) },
-      this.opts.accessToken
-    );
-  }
-  async authorization(authorizationId) {
-    return request(this.opts.baseUrl, `/api/v1/payments/period/authorization?authorizationId=${encodeURIComponent(authorizationId)}`, void 0, this.opts.accessToken);
-  }
-};
-
 // src/payment/index.ts
 var PAYMENT_VERSION = "0.3.1";
 // Annotate the CommonJS export names for ESM import in node:
@@ -316,7 +296,6 @@ var PAYMENT_VERSION = "0.3.1";
   A2AClient,
   PAYMENT_VERSION,
   PaymentsClient,
-  PeriodClient,
   SubscriptionPayments,
   TenantPlanPayments,
   X402Client
