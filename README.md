@@ -1,4 +1,4 @@
-# @actora/sdk v0.24.1
+# @actora/sdk
 
 [![CI](https://github.com/sftgroup/actora-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/sftgroup/actora-sdk/actions/workflows/ci.yml)
 
@@ -1282,6 +1282,16 @@ POST /api/v1/payments
 - `examples/mint-and-subscribe.mjs` —— 链上完整流程（选链 → 铸造 → 建计划 → 订阅 → 验证）
 - `examples/conversation-bend.mjs` —— B 端托管对话（chat + stream，BYOK）
 - `examples/central-agent-bend.mjs` —— 中心化市场（list / create / createPlan）
+
+## 发布（Publishing）
+
+本仓 `sftgroup/actora-sdk` 是**源码镜像**：由私有主仓 `sftgroup/Agentx` 的 `sdk/` 通过 `scripts/sync-public-repos.sh` 单向同步生成（`README`、`.github/`、`LICENSE` 等公开仓自维护文件除外）。因此：
+
+- **npm 发布只在私有主仓执行** —— 主仓 `.github/workflows/publish-sdk.yml` 手动 `workflow_dispatch`（typecheck → 单测 → build → `npm version` → `npm publish --access public`），发布成功后把版本号变更推回主仓 `main`；
+- **本仓不发布 npm**：直接在本仓改的源码会在下一次同步时被主仓覆盖，要发版请改主仓 `sdk/`；
+- **本仓 CI 通过 ≠ 主仓门禁通过**：本仓 `ci.yml` 只跑公开子集（typecheck + 单测 + build），主仓可能有额外约束。
+
+`@actora/sdk` 的当前发布版本以 npm 的 `latest` 为准（`npm view @actora/sdk version`）。
 
 ## License
 
