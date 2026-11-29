@@ -17,6 +17,12 @@ npm test
 npm run build
 ```
 
+> **Public mirror notice.** This repository is a public mirror of a private
+> monorepo; sourced files are overwritten on the next sync. Its CI is a public
+> subset of the upstream gate, so a green check here does **not** guarantee the
+> upstream (private) pipeline passes. npm publishing happens only upstream
+> (see README → Publishing).
+
 New or changed public methods need Vitest coverage under `test/`.
 
 ## Developer Certificate of Origin
