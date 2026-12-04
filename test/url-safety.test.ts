@@ -10,7 +10,7 @@
 // ---------------------------------------------------------------------------
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import cases from '../../scripts/fixtures/url-safety-cases.json'
+import cases from './fixtures/url-safety-cases.json'
 import {
   assertSafeUrl,
   getUrlSafetyPolicy,

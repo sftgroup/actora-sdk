@@ -1,0 +1,53 @@
+{
+  "_comment": "出站 URL 安全校验共享用例（issue #182）。gateway / sdk / mcp 三侧测试共用，规则表唯一权威实现见 gateway/src/shared/url-safety-core.ts。",
+  "blocked": [
+    { "url": "http://169.254.169.254/latest/meta-data/iam/security-credentials/", "code": "metadata" },
+    { "url": "http://[fd00:ec2::254]/latest/", "code": "metadata" },
+    { "url": "http://metadata.google.internal/computeMetadata/v1/", "code": "metadata" },
+    { "url": "http://127.0.0.1:8080/admin", "code": "loopback" },
+    { "url": "http://[::1]/", "code": "loopback" },
+    { "url": "https://localhost/health", "code": "loopback" },
+    { "url": "https://api.localhost/health", "code": "loopback" },
+    { "url": "http://[::ffff:169.254.169.254]/", "code": "metadata" },
+    { "url": "http://[64:ff9b::a9fe:a9fe]/", "code": "metadata" },
+    { "url": "http://[2002:a9fe:a9fe::1]/", "code": "metadata" },
+    { "url": "http://[64:ff9b::a00:5]/", "code": "private_host" },
+    { "url": "http://[2002:c0a8:101::1]/", "code": "private_host" },
+    { "url": "http://[fe80::1]/", "code": "private_host" },
+    { "url": "http://[2001:db8::1]/", "code": "private_host" },
+    { "url": "http://[2001:0:4136:e378::1]/", "code": "private_host" },
+    { "url": "http://[4000::1]/", "code": "private_host" },
+    { "url": "http://10.0.0.5/", "code": "private_host" },
+    { "url": "http://192.168.1.1/", "code": "private_host" },
+    { "url": "http://172.16.0.1/", "code": "private_host" },
+    { "url": "http://172.31.255.255/", "code": "private_host" },
+    { "url": "http://100.64.0.1/", "code": "private_host" },
+    { "url": "http://169.254.1.1/", "code": "private_host" },
+    { "url": "http://0.0.0.0/", "code": "private_host" },
+    { "url": "https://foo.internal/", "code": "private_host" },
+    { "url": "https://db.local/", "code": "private_host" },
+    { "url": "https://printer.lan/", "code": "private_host" },
+    { "url": "http://user:pass@gw.example.com/", "code": "credentials" },
+    { "url": "ftp://gw.example.com/file", "code": "protocol" },
+    { "url": "file:///etc/passwd", "code": "protocol" },
+    { "url": "http://gw.example.com/api", "code": "protocol" },
+    { "url": "", "code": "empty" },
+    { "url": "not a url", "code": "invalid_url" }
+  ],
+  "allowed": [
+    "https://gw.example.com/api/v1",
+    "https://api.openai.com/v1",
+    "https://8.8.8.8/",
+    "https://[2606:4700:4700::1111]/dns-query"
+  ],
+  "allowedWithPrivateNetwork": [
+    "http://10.0.0.5:8080/",
+    "http://localhost:3000/",
+    "https://192.168.1.10/"
+  ],
+  "neverAllowed": [
+    { "url": "http://169.254.169.254/", "code": "metadata" },
+    { "url": "http://metadata.google.internal/", "code": "metadata" },
+    { "url": "http://[fd00:ec2::254]/", "code": "metadata" }
+  ]
+}
