@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/sftgroup/actora-sdk/actions/workflows/ci.yml/badge.svg)](https://github.com/sftgroup/actora-sdk/actions/workflows/ci.yml)
 
-**去中心化 AI Agent 平台 SDK** —— 链上铸造 / 订阅 / 支付（多链）+ 托管对话（REST/SSE）+ 多链中心化市场，面向 B 端（合作伙伴）接入。
+**去中心化 AI Agent 平台 SDK** —— 链上铸造 / 订阅 / 支付（多链）+ 托管对话（REST/SSE）+ 多链中心化 Agent 目录，面向 B 端（合作伙伴）接入。
 
 ```
 Agent = Prompt + Skills + MCP
@@ -12,7 +12,7 @@ Agent = Prompt + Skills + MCP
 
 ---
 
-## 1. 支持的多链市场
+## 1. 支持的多链网络
 
 | 链 | chainId | IdentityRegistry | SubscriptionManager | 原生代币 | RPC |
 |----|---------|------------------|---------------------|----------|-----|
@@ -28,7 +28,7 @@ Agent = Prompt + Skills + MCP
 
 ### 各链完整合约地址（4 个核心合约）
 
-3 条对外市场链（BSC / Ethereum / Base）均已部署 4 个核心合约，可直接用于链上铸造 / 订阅 / A2A。下表与 `KNOWN_CHAINS[chainId].contracts` 一一对应：
+3 条对外网络（BSC / Ethereum / Base）均已部署 4 个核心合约，可直接用于链上铸造 / 订阅 / A2A。下表与 `KNOWN_CHAINS[chainId].contracts` 一一对应：
 
 | 合约 | BSC (56) | Ethereum (1) | Base (8453) |
 |------|----------|--------------|-------------|
@@ -329,7 +329,7 @@ const subManagerAddr = base.contracts.subscriptionManager
   且是**两个不同的 Agent**）。只看「优先序第一条」会取错，故按「你在哪条链有权」来锚定；
 - 该判定发生在平台侧，**托管对话请求里不接受调用方指定链**（`chat` / `stream` / `createTask` 均无需、
   也无法传 `chain`）；只有只读的 `GET /api/v1/agents/:id?chain=` 可以显式指定链；
-- 历史行为（`0.16.0` 及以前）：该路径只认内部测试链 / 中心化市场，Agent 发在 BSC / Ethereum / Base 时
+- 历史行为（`0.16.0` 及以前）：该路径只认内部测试链 / 中心化 Agent 目录，Agent 发在 BSC / Ethereum / Base 时
   详情接口直接 **404**、或判权失败 **403** —— 已在 `0.17.0` 随平台侧修复。
 
 > 实践建议：集成时**不要猜链、也不要声明链**，直接给出 `agentId` 调 `POST /api/v1/agent/runs` 或
@@ -436,7 +436,7 @@ while (true) {
 }
 ```
 
-### 5.5 CentralAgentClient —— 中心化市场（C-6）
+### 5.5 CentralAgentClient —— 中心化 Agent 目录（C-6）
 
 - **用途**：中心化 Agent（`source='central'`，负 ID，不上链）的公开查询 + 鉴权管理。订阅计划存在网关 DB（`central_plans`），付费复用 x402 通道（`SubscriptionPayments.pay({ priceWei, period })`）。
 - **构造**：`new CentralAgentClient({ baseUrl, accessToken?, apiKey? })`
@@ -938,7 +938,7 @@ metadata 的 `description`（回退 `name`）**，skills 取 `metadata_json.skil
 |---|---|---|
 | system prompt | `description` → `name` | 索引侧：`tokenURI` JSON 的 `description` → **链上 `description` 属性兜底**；都空则用 `Agent <id>`。**只取这两者，不读链上 `prompt` 属性** |
 | 工具列表（skills） | `metadata_json.skills` → `metadata_json.attributes.skills` | **first hit wins，两者不合并**。顶层 `skills` 来自 `tokenURI` JSON；`attributes.skills` 来自**链上 `skills` 属性**（`SkillDef[]` 形态） |
-| 市场展示（`skills` 列） | `tokenURI` JSON 的 `skills` → 链上 `skills` 属性（`string[]` 形态） | 只喂列表页，**不参与**工具构建 |
+| 目录展示（`skills` 列） | `tokenURI` JSON 的 `skills` → 链上 `skills` 属性（`string[]` 形态） | 只喂列表页，**不参与**工具构建 |
 
 > **`tokenURI` 指向密文（`ipfs://<encryptedCid>`）既不会报错、也不会 404**：`parseTokenURIJSON()` 只是解析不到
 > ⇒ `metadata_json` 基底为空，此时 `name` / `description` / `skills` **全部回落到链上属性**。
@@ -956,7 +956,7 @@ metadata 的 `description`（回退 `name`）**，skills 取 `metadata_json.skil
 | 发布方写什么 | 落到哪里 | 谁消费 |
 |---|---|---|
 | 链上属性 `skills` = JSON **`SkillDef[]`**（`[{ name, description, inputSchema, execution? }]`） | `metadata_json.attributes.skills` | 托管对话 → 可执行工具（`execution.type='mcp'` / `'http'` 会**真实调用**） |
-| 链上属性 `skills` = JSON **`string[]`**（技能名列表） | `skills` 列（`tokenURI` JSON 里已有 `skills` 时不覆盖） | 市场展示 |
+| 链上属性 `skills` = JSON **`string[]`**（技能名列表） | `skills` 列（`tokenURI` JSON 里已有 `skills` 时不覆盖） | 目录展示 |
 | `tokenURI` 为 base64 data URI JSON 且含 `skills` | `metadata_json.skills` | 托管对话（**优先于** `attributes.skills`，两者不合并） |
 
 - 托管对话取值顺序：`metadata_json.skills` → `metadata_json.attributes.skills`；只有**带非空 `name` 的对象**才算技能
@@ -1030,7 +1030,7 @@ metadata 的 `description`（回退 `name`）**，skills 取 `metadata_json.skil
 
 ---
 
-## 6. 中心化（Central）vs 链上（On-chain）市场对比
+## 6. 中心化（Central）vs 链上（On-chain）模式对比
 
 | 维度 | 链上（On-chain） | 中心化（Central） |
 |------|------------------|-------------------|
@@ -1099,7 +1099,7 @@ TTL（`CONTEXT_CACHE_TTL_SEC` 默认 300s）过期。
 两个最常见的「工具不出现」原因：
 
 - 链上 `skills` 属性值**不是合法 JSON 数组**，或**混了形态**（既有对象又有字符串 / 有对象缺 `name`）⇒ 整组被静默丢弃；
-- 写成了 `string[]`（技能名列表）——那只会进市场展示的 `skills` 列，**不会**变成可执行工具。
+- 写成了 `string[]`（技能名列表）——那只会进目录展示的 `skills` 列，**不会**变成可执行工具。
 
 ### 托管对话的 system prompt（人格）从哪儿取？需要把 tokenURI 改成公开 CID 吗？
 
@@ -1160,11 +1160,11 @@ BYOK（自带模型 Key）另用三个头逐请求覆盖：`X-LLM-Api-Key` / `X-
 | `POST` | `/api/v1/tenant/keys/:keyId/validate` | BYOK Key 探活（请求 `<endpoint>/models`） |
 | `GET` | `/api/v1/models` | 可用模型：`platform`（按档位过滤，需平台 Key 存在）+ `tenant_owned`（BYOK） |
 
-### 8.3 市场与订阅
+### 8.3 Agent 目录与订阅
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| `GET` | `/api/v1/agents` | 市场列表，支持 `?chain=bsc\|ethereum\|base`、分页 / 标签过滤 |
+| `GET` | `/api/v1/agents` | Agent 列表，支持 `?chain=bsc\|ethereum\|base`、分页 / 标签过滤 |
 | `GET` | `/api/v1/agents/:id` | 详情。缺省**跨链解析**该 ID 所属链（平台内部链优先序：内部测试链 → 中心化 → BSC → Ethereum → Base）；`?chain=` 可精确指定 |
 | `GET` | `/api/v1/agents/check-subscription` | 校验订阅态（`subscriber` + `agentId`，可选 `chain`） |
 | `GET` | `/api/v1/chain/health?chain=bsc` | 链索引健康（`status: ok \| degraded \| pending`） |
@@ -1256,12 +1256,12 @@ POST /api/v1/payments
 
 | 版本 | 要点 |
 |------|------|
-| 0.12.0+ | **BSC 多链**：`KNOWN_CHAINS` 增加 chainId 56（BSC 主网，Agent 市场开通），链上模块全链通用 |
+| 0.12.0+ | **BSC 多链**：`KNOWN_CHAINS` 增加 chainId 56（BSC 主网，Agent 目录开通），链上模块全链通用 |
 | 0.13.0 | **ETH / Base 预留**：`KNOWN_CHAINS` 增加 1 / 8453 占位条目（合约未部署） |
 | 0.14.0 | **ETH 开通**：Ethereum 主网合约部署（SubscriptionManager block 25992521） |
 | 0.15.0 | **Base 开通**：Base 主网合约部署（SubscriptionManager block 51401326） |
 | 0.15.1 | **Base 地址修正**：按 `broadcast/DeployBase.s.sol/8453/run-latest.json` 的 contractName 映射修正 Base 合约地址（SubscriptionManager 修正为 `0x0f129e...`） |
-| 0.15.2 | **B 端接入文档/样例**：README 彻底重写（多链市场、接入全流程、模块参考、FAQ）；`examples/` 随包发布（`mint-and-subscribe` / `conversation-bend` / `central-agent-bend`） |
+| 0.15.2 | **B 端接入文档/样例**：README 彻底重写（多链网络、接入全流程、模块参考、FAQ）；`examples/` 随包发布（`mint-and-subscribe` / `conversation-bend` / `central-agent-bend`） |
 | 0.15.3 | **USDT/USDC 计价**：BSC/ETH/Base 三链 `SubscriptionManager` 登记 USDT/USDC 白名单；README 补稳定币地址表、精度差异（BSC 18 / ETH·Base 6）与 ERC20 订阅要点；`mint-and-subscribe` 支持 `PAY_TOKEN=usdt/usdc` |
 | 0.16.0 | **浏览器钱包（EIP-1193）发布/运行打通**：`derivePrivateKeyFromSignature` / `deriveKeyPairFromWallet`（personal_sign + HKDF-SHA256）、`useAgentRunner` 的 `encryptionKeyDerivation` opt-in、`AgentRunnerConfig.unpack?/aesKeyHex?` 与 `WalletSigner.deriveEncryptionKey?()` 密钥注入；错误语义修正（`WALLET_NOT_CONNECTED` 不再降级为 `DECRYPTION_FAILED`，`DECRYPTION_FAILED` 携带 `cause`）；README 新增 §5.12 与托管链路隐私边界说明 |
 | 0.17.0 | **链上属性写入助手**：`registry.setAttributes()`（读回合并后整组写回，补写公开 `skills` 不必手写合约调用）/ `overwriteAttributes()` / `toAttributes()`；配套**托管对话多链修复**（`agentId` 模式的 BSC / Ethereum / Base 404 与 403，见 §5.12） |
@@ -1281,7 +1281,7 @@ POST /api/v1/payments
 
 - `examples/mint-and-subscribe.mjs` —— 链上完整流程（选链 → 铸造 → 建计划 → 订阅 → 验证）
 - `examples/conversation-bend.mjs` —— B 端托管对话（chat + stream，BYOK）
-- `examples/central-agent-bend.mjs` —— 中心化市场（list / create / createPlan）
+- `examples/central-agent-bend.mjs` —— 中心化 Agent 目录（list / create / createPlan）
 
 ## 发布（Publishing）
 

@@ -39,7 +39,7 @@ export LLM_MODEL=deepseek-chat            # 可选
 node examples/conversation-bend.mjs
 ```
 
-## 3. central-agent-bend.mjs —— 中心化市场 B 端
+## 3. central-agent-bend.mjs —— 中心化 Agent 目录 B 端
 
 `list`（公开只读）+ `create` / `createPlan` / `listMine`（鉴权管理）。
 
