@@ -10,6 +10,8 @@
 // Isolation: X-End-User-Id (per end-user memory isolation within a tenant)
 // ---------------------------------------------------------------------------
 
+import { safeFetch } from '../internal/safe-fetch'
+
 export interface ConversationClientConfig {
   /** Gateway base URL, e.g. https://actora.codes */
   gatewayUrl: string
@@ -282,7 +284,7 @@ export class ConversationClient {
       // idempotencyKey 只作为请求头传输，不进入下游 body。
       const payload: Record<string, unknown> = { ...params }
       delete payload.idempotencyKey
-      const res = await fetch(`${this.baseUrl}/api/v1/agent/runs`, {
+      const res = await safeFetch(`${this.baseUrl}/api/v1/agent/runs`, {
         method: 'POST',
         headers,
         body: JSON.stringify(payload),
@@ -388,7 +390,7 @@ export class ConversationClient {
    * callers should degrade to single-turn `chat()` in that case.
    */
   async getCapabilities(): Promise<{ parallelTasks: boolean; parallelTasksOverride: boolean | null }> {
-    const res = await fetch(`${this.baseUrl}/api/v1/tenant/me`, { headers: this._headers() })
+    const res = await safeFetch(`${this.baseUrl}/api/v1/tenant/me`, { headers: this._headers() })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
       throw new ConversationTaskError(res.status, body?.error || `Capability lookup failed (HTTP ${res.status})`)
@@ -403,7 +405,7 @@ export class ConversationClient {
    * Create a session (dialog container that owns many tasks). Idempotent.
    */
   async createSession(params: ConversationCreateSessionParams): Promise<{ id: string; tenant: string; agentId?: number | null; endUserId?: string | null; title?: string | null }> {
-    const res = await fetch(`${this.baseUrl}/api/v1/sessions`, {
+    const res = await safeFetch(`${this.baseUrl}/api/v1/sessions`, {
       method: 'POST',
       headers: this._headers(),
       body: JSON.stringify(params),
@@ -423,7 +425,7 @@ export class ConversationClient {
   async createTask(params: ConversationCreateTaskParams): Promise<ConversationTask> {
     const headers = this._headers()
     if (params.endUserId) headers['X-End-User-Id'] = params.endUserId
-    const res = await fetch(`${this.baseUrl}/api/v1/sessions/${params.sessionId}/tasks`, {
+    const res = await safeFetch(`${this.baseUrl}/api/v1/sessions/${params.sessionId}/tasks`, {
       method: 'POST',
       headers,
       body: JSON.stringify(params),
@@ -441,7 +443,7 @@ export class ConversationClient {
 
   /** Fetch a single task by id. */
   async getTask(taskId: string): Promise<ConversationTask> {
-    const res = await fetch(`${this.baseUrl}/api/v1/tasks/${taskId}`, { headers: this._headers() })
+    const res = await safeFetch(`${this.baseUrl}/api/v1/tasks/${taskId}`, { headers: this._headers() })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
       throw new ConversationTaskError(res.status, body?.error || `Task lookup failed (HTTP ${res.status})`, body?.code)
@@ -451,7 +453,7 @@ export class ConversationClient {
 
   /** List tasks of a session. */
   async listTasks(sessionId: string): Promise<ConversationTask[]> {
-    const res = await fetch(`${this.baseUrl}/api/v1/sessions/${sessionId}/tasks`, { headers: this._headers() })
+    const res = await safeFetch(`${this.baseUrl}/api/v1/sessions/${sessionId}/tasks`, { headers: this._headers() })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
       throw new ConversationTaskError(res.status, body?.error || `Task list failed (HTTP ${res.status})`, body?.code)
@@ -461,7 +463,7 @@ export class ConversationClient {
 
   /** Cancel a task (queued → cancelled directly, running → aborted). */
   async cancelTask(taskId: string): Promise<ConversationTask> {
-    const res = await fetch(`${this.baseUrl}/api/v1/tasks/${taskId}`, {
+    const res = await safeFetch(`${this.baseUrl}/api/v1/tasks/${taskId}`, {
       method: 'DELETE',
       headers: this._headers(),
     })
@@ -476,7 +478,7 @@ export class ConversationClient {
 
   /** Fetch an A2A delegated-task result row (`a2a_task_results`). */
   async getA2ATaskResult(taskId: string | number): Promise<A2ADelegatedTaskResult> {
-    const res = await fetch(`${this.baseUrl}/api/v1/a2a/task-result/${taskId}`, { headers: this._headers() })
+    const res = await safeFetch(`${this.baseUrl}/api/v1/a2a/task-result/${taskId}`, { headers: this._headers() })
     const body = await res.json().catch(() => ({}))
     if (!res.ok) {
       throw new ConversationTaskError(

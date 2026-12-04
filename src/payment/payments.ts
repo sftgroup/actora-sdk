@@ -21,6 +21,7 @@ import type { Address, Hash, WalletClient } from 'viem'
 import { PaymentsClient } from '@keelcodes/payments'
 import type { ChainKey as PaymentsChainKey } from '@keelcodes/payments'
 import { SubscriptionManager } from '../subscription/subscription'
+import { safeFetch } from '../internal/safe-fetch'
 
 export type SubscriptionPaymentMethod = 'chain' | 'x402'
 export type SubscriptionPeriod = 'day' | 'week' | 'month' | 'year'
@@ -247,7 +248,7 @@ export class SubscriptionPayments {
     const base = (this.config.gatewayUrl ?? '').replace(/\/$/, '')
     const headers: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) }
     if (this.config.accessToken) headers.Authorization = `Bearer ${this.config.accessToken}`
-    const resp = await fetch(`${base}${path}`, { ...init, headers })
+    const resp = await safeFetch(`${base}${path}`, { ...init, headers })
     if (!resp.ok) {
       let message = `Gateway request failed (${resp.status}): ${path}`
       try {

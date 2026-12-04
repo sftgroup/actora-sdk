@@ -16,6 +16,7 @@
 import { eciesEncrypt, generateAesKey } from '../core/crypto'
 import { decryptPayload, unpackAgent } from '../core/crypto'
 import { IPFSFetcher } from '../registry/ipfs-fetcher'
+import { safeFetch } from '../internal/safe-fetch'
 import type {
   AgentPayload, AgentPrivatePayload,
   EncryptedPayload, SkillDef,
@@ -337,7 +338,7 @@ export class AgentRunner {
     const message = `actora:mcp:${toolName}:${timestamp}`
     const signature = await this.wallet.signMessage(message)
 
-    const res = await fetch(endpoint, {
+    const res = await safeFetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

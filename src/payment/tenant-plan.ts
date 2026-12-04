@@ -14,6 +14,7 @@
 
 import type { Address, Hash } from 'viem'
 import type { ChainKey } from './payments'
+import { safeFetch } from '../internal/safe-fetch'
 
 export type TenantPlanPaymentMethod = 'chain' | 'fiat' | 'x402'
 
@@ -86,7 +87,7 @@ export class TenantPlanPayments {
     const base = (this.config.gatewayUrl ?? '').replace(/\/$/, '')
     const headers: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) }
     if (this.config.accessToken) headers.Authorization = `Bearer ${this.config.accessToken}`
-    const resp = await fetch(`${base}${path}`, { ...init, headers })
+    const resp = await safeFetch(`${base}${path}`, { ...init, headers })
     if (!resp.ok) {
       let message = `Gateway request failed (${resp.status}): ${path}`
       try {

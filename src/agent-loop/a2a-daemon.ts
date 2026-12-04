@@ -27,6 +27,7 @@
 import type { A2AProtocol } from '../a2a/a2a'
 import type { A2ATask } from '../core/types'
 import { EventEmitter } from 'events'
+import { safeFetch } from '../internal/safe-fetch'
 
 // ── Config ──────────────────────────────────────────────────────────────────
 
@@ -171,7 +172,7 @@ export class A2ADaemon extends EventEmitter {
     // 1. Try Gateway API for pre-computed result
     if (this.config.gatewayUrl) {
       try {
-        const res = await fetch(
+        const res = await safeFetch(
           `${this.config.gatewayUrl}/api/v1/a2a/task-result/${task.taskId}`
         )
         if (res.ok) {

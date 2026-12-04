@@ -118,7 +118,10 @@
   "scripts": {
     "build": "tsup src/index.ts src/core/index.ts src/chains/index.ts src/auth/index.ts src/react/index.ts src/endpoint/index.ts src/agent-loop/index.ts src/llm/index.ts src/ipfs/index.ts src/memory/index.ts src/traces/index.ts src/skills/index.ts src/conversation/index.ts src/passport/index.ts src/payment/index.ts src/subscription/index.ts src/a2a/index.ts src/reputation/index.ts src/proofs/index.ts --format cjs,esm --dts --clean --sourcemap --splitting false --out-dir dist",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc --noEmit",
+    "docs:api": "typedoc --options typedoc.json",
+    "docs:api:check": "typedoc --options typedoc.json && git -C .. diff --exit-code -- sdk/docs/api"
   },
   "keywords": [
     "actora",
@@ -131,16 +134,26 @@
     "a2a"
   ],
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sftgroup/actora-sdk.git",
+    "directory": "sdk"
+  },
   "dependencies": {
     "@keelcodes/payments": "^0.3.1",
     "@noble/ciphers": "^1.0.0",
     "@noble/curves": "^1.6.0",
     "@noble/hashes": "^1.5.0"
   },
+  "overrides": {
+    "viem": "^2.58.8",
+    "ws": "^8.23.1",
+    "zod": "^4.6.7"
+  },
   "peerDependencies": {
     "@tanstack/react-query": "^5.0.0",
     "react": "^18.0.0 || ^19.0.0",
-    "wagmi": "^2.0.0"
+    "wagmi": "^2.0.0 || ^3.0.0"
   },
   "peerDependenciesMeta": {
     "@tanstack/react-query": {
@@ -156,11 +169,14 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/react": "^19.2.17",
+    "@vitest/coverage-v8": "4.1.11",
     "react": "^19.2.7",
     "tsup": "^8.5.1",
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.1",
     "typescript": "^5.5.0",
-    "viem": "^2.55.0",
-    "vitest": "^2.0.0",
-    "wagmi": "^2.19.5"
+    "viem": "^2.58.8",
+    "vitest": "4.1.11",
+    "wagmi": "^3.7.11"
   }
 }

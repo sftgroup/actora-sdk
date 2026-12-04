@@ -8,6 +8,7 @@
 
 import type { ChatRequest, ChatStreamEvent, LLMProvider } from '../agent-loop/types'
 import type { GatewayProviderConfig } from './types'
+import { safeFetch } from '../internal/safe-fetch'
 
 interface GatewaySSEData {
   choices?: {
@@ -68,7 +69,7 @@ export class GatewayProvider implements LLMProvider {
 
     let response: Response
     try {
-      response = await fetch(endpoint, {
+      response = await safeFetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -20,6 +20,8 @@
 //   - 声誉是「观测了多少」，`unobserved` 时 `successRate` 为 null 而不是 0。
 // ---------------------------------------------------------------------------
 
+import { safeFetch } from '../internal/safe-fetch'
+
 export type PassportChain = 'central' | 'bsc' | 'ethereum' | 'base'
 
 export type EndpointKind = 'a2a' | 'mcp' | 'openapi' | 'x402'
@@ -244,7 +246,7 @@ export class PassportClient {
       throw new PassportApiError('UNAUTHORIZED', 401)
     }
 
-    const res = await fetch(`${this.base}${path}`, { ...init, headers })
+    const res = await safeFetch(`${this.base}${path}`, { ...init, headers })
     if (!res.ok) {
       let code = `HTTP_${res.status}`
       let message: string | undefined

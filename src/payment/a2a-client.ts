@@ -8,6 +8,7 @@
 // ---------------------------------------------------------------------------
 
 import type { ChainKey, ClientOptions } from '@keelcodes/payments'
+import { safeFetch } from '../internal/safe-fetch'
 
 /** Minimal JSON request helper against an Actora gateway (shared with period-client). */
 export async function request(baseUrl: string, path: string, init?: RequestInit, accessToken?: string): Promise<any> {
@@ -16,7 +17,7 @@ export async function request(baseUrl: string, path: string, init?: RequestInit,
     ...((init?.headers as Record<string, string>) ?? {}),
   }
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`
-  const resp = await fetch(`${base}${path}`, { ...init, headers })
+  const resp = await safeFetch(`${base}${path}`, { ...init, headers })
   if (!resp.ok) {
     let message = `Payments request failed (${resp.status}): ${path}`
     try {

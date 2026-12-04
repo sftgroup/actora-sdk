@@ -42,3 +42,11 @@ export * from './conversation'
 export * from './central'
 export * from './proofs'
 export * from './passport'
+export {
+  assertSafeUrl,
+  UrlSafetyError,
+  setUrlSafetyPolicy,
+  getUrlSafetyPolicy,
+  resetUrlSafetyPolicy,
+} from './internal/url-safety'
+export type { UrlSafetyCode, UrlSafetyOptions } from './internal/url-safety'

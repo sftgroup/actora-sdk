@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 
 import type { EncryptedPayload } from '../core/types'
+import { safeFetch } from '../internal/safe-fetch'
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -150,7 +151,7 @@ export class IPFSFetcher {
 
   private async _fetchFrom<T>(cid: string, gateway: string, timeoutMs: number): Promise<T> {
     const url = `https://${gateway}/ipfs/${cid}`
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(timeoutMs),
     })

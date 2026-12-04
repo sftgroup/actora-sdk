@@ -4,6 +4,27 @@
 > （`/spend-policy/*`、`/a2a/session-key/info`）与 `POST /a2a/tasks/:id/resume`。本文件中描述这些
 > 能力的旧版本升级说明仅作历史记录；新接入请使用「加密货币直付 / Stripe 订阅 + x402 按次直付」。
 
+## 弃用公告（2026-12-04）
+
+- **当前支持线：`0.27.x`（最新 `0.27.2`）**，对应 gateway `0.2.0` 的 `/api/v1`。
+- **npm 版本不可变**：已发布版本不回溯修改；缺陷修复与新能力通过新版本发布，请以最新 patch 为准。
+- **`< 0.25.0` 不再受支持**：AA（ERC-4337）相关 API（`SpendPolicyClient`、
+  `ConversationClient.getSessionKeyInfo` / `retryA2ATask` 等）在网关已删除，调用会得到 404。
+  请升级到 `0.27.x`。
+- **旧登录消息格式进入弃用期**：`actora:auth:<timestamp>:<nonce>` 仍被网关接受（请求未带
+  `X-Auth-Version` 时按旧格式验签），但新接入必须使用 SIWE-lite —— 引入
+  `@actora/sdk/auth` 的 `buildSiweMessage()` 并携带 `X-Auth-Version: 2`。旧格式将在
+  兼容期结束后移除，届时按破坏性变更提升 MAJOR 并在本文件公告。
+
+## 依赖与 peer 范围（2026-12-04，**无破坏性变更**）
+
+- `peerDependencies.wagmi` 由 `^2.0.0` 放宽为 **`^2.0.0 || ^3.0.0`**：同时兼容 wagmi 2 / 3，
+  使用 wagmi 3（如官网前端 `^3.7.x`）的消费方安装 `@actora/sdk` 时不再出现 peer 冲突。
+- 运行时 `dependencies`（`@keelcodes/payments` 与 `@noble/*`）不变；本次只升级了**开发/构建侧**
+  （wagmi 2→3、viem `^2.58.8`、vitest 2→4 含 `@vitest/coverage-v8`）。发布物行为不变。
+- **npm provenance**：npm 不支持私有源仓的 provenance，故发布工作流仅在「公开仓 + GitHub 托管
+  runner」时自动附加 `--provenance`（否则跳过并告警），见 `.github/workflows/publish-sdk.yml`。
+
 ## v0.26.0 → v0.27.2（2026-11-14，**无破坏性变更**）
 
 > 主题：**新增登录消息子路径 `@actora/sdk/auth`**（SIWE-lite，EIP-4361 兼容子集）。

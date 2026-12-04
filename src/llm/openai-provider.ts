@@ -7,6 +7,7 @@
 
 import type { ChatRequest, ChatStreamEvent, LLMProvider } from '../agent-loop/types'
 import type { OpenAIProviderConfig } from './types'
+import { safeFetch } from '../internal/safe-fetch'
 
 const DEFAULT_ENDPOINT = 'https://api.openai.com/v1'
 
@@ -64,7 +65,7 @@ export class OpenAIProvider implements LLMProvider {
 
     let response: Response
     try {
-      response = await fetch(endpoint, {
+      response = await safeFetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

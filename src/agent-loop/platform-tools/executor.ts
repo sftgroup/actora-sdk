@@ -1,6 +1,8 @@
 import type { PlatformToolDef, PlatformToolContext } from "./definitions"
 import { buildPlatformTools } from "./definitions"
 import type { RunnableSkill } from "../../agent/agent-runner"
+import { safeFetch } from "../../internal/safe-fetch"
+import { assertSafeUrl } from "../../internal/url-safety"
 
 // ── Tool Executor ───────────────────────────────────────────────────────────
 
@@ -152,7 +154,7 @@ export async function executePlatformTool(
         if (args.max_tokens) body.max_tokens = args.max_tokens
         if (args.tenantKeyId) body.tenant_key_id = args.tenantKeyId
 
-        const res = await fetch(`${ctx.gatewayUrl}/api/v1/chat/completions`, {
+        const res = await safeFetch(`${ctx.gatewayUrl}/api/v1/chat/completions`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -164,21 +166,21 @@ export async function executePlatformTool(
       }
       case 'actora_gateway_tenant_me': {
         if (!ctx.gatewayUrl || !ctx.gatewayToken) throw new Error('Gateway not configured')
-        const res = await fetch(`${ctx.gatewayUrl}/api/v1/tenant/me`, {
+        const res = await safeFetch(`${ctx.gatewayUrl}/api/v1/tenant/me`, {
           headers: { 'Authorization': `Bearer ${ctx.gatewayToken}` },
         })
         return res.json()
       }
       case 'actora_gateway_tenant_usage': {
         if (!ctx.gatewayUrl || !ctx.gatewayToken) throw new Error('Gateway not configured')
-        const res = await fetch(`${ctx.gatewayUrl}/api/v1/tenant/usage?days=${args.days ?? 30}`, {
+        const res = await safeFetch(`${ctx.gatewayUrl}/api/v1/tenant/usage?days=${args.days ?? 30}`, {
           headers: { 'Authorization': `Bearer ${ctx.gatewayToken}` },
         })
         return res.json()
       }
       case 'actora_gateway_tenant_keys': {
         if (!ctx.gatewayUrl || !ctx.gatewayToken) throw new Error('Gateway not configured')
-        const res = await fetch(`${ctx.gatewayUrl}/api/v1/tenant/keys`, {
+        const res = await safeFetch(`${ctx.gatewayUrl}/api/v1/tenant/keys`, {
           headers: { 'Authorization': `Bearer ${ctx.gatewayToken}` },
         })
         return res.json()
@@ -186,7 +188,7 @@ export async function executePlatformTool(
       case 'actora_gateway_models': {
         if (!ctx.gatewayUrl || !ctx.gatewayToken) throw new Error('Gateway not configured')
         // 模型列表挂在 tenant router 下；`/api/v1/models` 不在网关白名单内，会直接 404。
-        const res = await fetch(`${ctx.gatewayUrl}/api/v1/tenant/models`, {
+        const res = await safeFetch(`${ctx.gatewayUrl}/api/v1/tenant/models`, {
           headers: { 'Authorization': `Bearer ${ctx.gatewayToken}` },
         })
         return res.json()
@@ -214,6 +216,8 @@ export async function executePlatformTool(
       }
       case 'actora_ipfs_get_url': {
         const gateway = (args.gateway as string) ?? 'https://ipfs.io'
+        // 用户可控：返回的 URL 会被后续出站访问，必须走同一套 SSRF 校验。
+        assertSafeUrl(gateway)
         return { url: `${gateway}/ipfs/${args.cid}` }
       }
 

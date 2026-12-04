@@ -1,6 +1,8 @@
 // @actora/sdk — Traces Module
 // Structured trace events for agent observability
 
+import { safeFetch } from '../internal/safe-fetch'
+
 export interface TraceEvent {
   tenantId: string
   agentId: number
@@ -48,7 +50,7 @@ export class HttpTraceEmitter implements TraceEmitter {
     if (this.timer) { clearTimeout(this.timer); this.timer = null }
 
     // Fire-and-forget — don't block AgentLoop
-    fetch(this.endpoint, {
+    safeFetch(this.endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

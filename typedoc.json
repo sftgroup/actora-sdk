@@ -1,0 +1,17 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "plugin": ["typedoc-plugin-markdown"],
+  "entryPoints": ["src/*/index.ts", "src/internal/url-safety.ts"],
+  "out": "docs/api",
+  "readme": "none",
+  "entryFileName": "index.md",
+  "outputFileStrategy": "modules",
+  "excludePrivate": true,
+  "excludeInternal": true,
+  "excludeExternals": true,
+  "skipErrorChecking": true,
+  "hideGenerator": true,
+  "disableSources": true,
+  "cleanOutputDir": true,
+  "githubPages": false
+}

@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 
 import type { EncryptedPayload } from '../core/types'
+import { safeFetch } from '../internal/safe-fetch'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -172,7 +173,7 @@ export class IPFSUploader {
       body = JSON.stringify(body)
     }
 
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       method: 'POST',
       headers,
       body: body as BodyInit,

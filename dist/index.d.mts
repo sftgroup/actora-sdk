@@ -4,14 +4,14 @@ export { a as DEFAULT_DERIVATION_INFO_PREFIX, b as DEFAULT_DERIVATION_INFO_PREFI
 export { CreatePrfCredentialOptions, EvaluatePrfOptions, PrfCapability, PrfCredential, PrfError, PrfErrorCode, createPrfCredential, evaluatePrf, getPrfCapability } from './core/index.mjs';
 import { Hash, Address, PublicClient } from 'viem';
 export { a as A2ASkillResult, A as AgentRunContext, b as AgentRunner, c as AgentRunnerConfig, I as IPFSFetcher, d as IPFSFetcherConfig, O as OnChainReader, R as RunnableSkill, W as WalletSigner, e as defaultIPFSFetcher } from './agent-runner-Bb6j8FNy.mjs';
-export { A as A2ADaemon, a as A2ADaemonConfig, b as A2ATaskResult, c as AgentLoop, d as AgentRegistry, e as AgentRegistryConfig, f as AgentSummary, g as AgentSummaryMetadata, C as ContextCompactor, F as FactExtractor, G as GetAllAgentsOptions, L as LoopTraceEmitter, M as MetadataAttribute, P as PlatformToolContext, h as PlatformToolDef, S as STANDARD_IDENTITY_ABI, i as StructuredAgentMetadata, T as ToolExecutor, j as buildPlatformTools, k as buildSystemPrompt, l as buildTools, m as cidFromURI, n as executePlatformTool, o as getAllPlatformToolNames, p as parseTokenURIJSON, t as toAttributes, w as wrapPlatformToolsAsSkills } from './index-CGXWWH8K.mjs';
+export { A as A2ADaemon, a as A2ADaemonConfig, b as A2ATaskResult, c as AgentLoop, d as AgentRegistry, e as AgentRegistryConfig, f as AgentSummary, g as AgentSummaryMetadata, C as ContextCompactor, F as FactExtractor, G as GetAllAgentsOptions, L as LoopTraceEmitter, M as MetadataAttribute, P as PlatformToolContext, h as PlatformToolDef, S as STANDARD_IDENTITY_ABI, i as StructuredAgentMetadata, T as ToolExecutor, j as buildPlatformTools, k as buildSystemPrompt, l as buildTools, m as cidFromURI, n as executePlatformTool, o as getAllPlatformToolNames, p as parseTokenURIJSON, t as toAttributes, w as wrapPlatformToolsAsSkills } from './index-CmrH5jJU.mjs';
 export { A as AgentLoopConfig, a as AgentLoopResult, C as ChatRequest, b as ChatStreamEvent, L as LLMMessage, c as LLMProvider, d as LLMToolCall, e as LoopRunContext, O as OpenAIToolDef, T as ToolCallRecord, f as ToolCallResult, g as ToolCallStart } from './types-DXP3qDSr.mjs';
 export { GatewayProvider, GatewayProviderConfig, OpenAIProvider, OpenAIProviderConfig, ProviderFactoryConfig, createLLMProvider } from './llm/index.mjs';
 export { Actora402, Actora402Config, SUBSCRIPTION_VERSION } from './subscription/index.mjs';
 export { A2AClient, BuyTenantPlanInput, BuyTenantPlanResult, PAYMENT_VERSION, PaySubscriptionInput, PaySubscriptionResult, SubscriptionPaymentMethod, SubscriptionPayments, SubscriptionPaymentsConfig, TenantPlanPaymentMethod, TenantPlanPayments, TenantPlanPaymentsConfig, X402Info } from './payment/index.mjs';
 export { A2A_VERSION } from './a2a/index.mjs';
 export { REPUTATION_VERSION, SETTLEMENT_PROOF_DOMAIN_NAME, SETTLEMENT_PROOF_DOMAIN_VERSION, SETTLEMENT_PROOF_TYPES, SettlementChain, SettlementDomain, SettlementDomainResponse, SettlementProofMessage, SettlementRail, SubmitSettlementInput, SubmitSettlementResult, SubmitSubscriptionSettlementInput, SubscriptionSettlementResult, SubscriptionSettlementStatus, deriveSettlementRef, deriveTaskRef, getSettlementDomain, signSettlementProof, submitSettlement, submitSubscriptionSettlement } from './reputation/index.mjs';
-export { EndpointRecord, MultiEndpointClient, MultiEndpointConfig } from './endpoint/index.mjs';
+export { EndpointRecord, GatewayEndpointClient, GatewayEndpointClientOptions, MultiEndpointClient, MultiEndpointConfig } from './endpoint/index.mjs';
 export { IPFSUploadResult, IPFSUploader, IPFSUploaderConfig, defaultIPFSUploader } from './ipfs/index.mjs';
 export { MemoryConfig, MemoryFact, MemoryProvider } from './memory/index.mjs';
 export { HttpTraceEmitter, NoopTraceEmitter, TraceConfig, TraceEmitter, TraceEvent } from './traces/index.mjs';
@@ -20,7 +20,7 @@ export { A2ADelegatedTaskResult, A2A_STATUS, ConversationChatParams, Conversatio
 export { ExecutionProofBundle, ExecutionProofVerifyReason, ExecutionProofVerifyResult, verifyExecutionProof } from './proofs/index.mjs';
 export { AgentEndpointSnapshot, AgentPassport, AgentPayout, AgentReputationBucket, AgentSpecSnapshot, CreateWebhookInput, CreateWebhookResult, EndpointKind, EndpointStatus, ListReceiptsFilter, PassportApiError, PassportChain, PassportClient, PassportClientOptions, PayoutSource, PublishBlockedReason, PublishMode, PublishPlan, PublishStatus, PublishTarget, PublishTargetId, Receipt, ReceiptDetail, ReceiptKind, ReceiptRail, ReceiptStatus, ReceiptVerification, ReceiptVerifyReason, WebhookEndpoint, WebhookEvent } from './passport/index.mjs';
 export { A as A2AConfig, a as A2AProtocol } from './a2a-bU3ngGJ2.mjs';
-export { C as ChainConfig, a as ConfigRegistryOpts, b as ConfigurationRegistry, K as KNOWN_CHAINS } from './config-a9-qJ77y.mjs';
+export { C as ChainConfig, a as ConfigRegistryOpts, b as ConfigurationRegistry, G as GatewayConfigClient, c as GatewayConfigClientOptions, K as KNOWN_CHAINS } from './config-CgIhI7AK.mjs';
 export { ClientOptions, PaymentsClient, X402Client } from '@keelcodes/payments';
 export { C as CreatePlanParams, a as CreatePlanResult, P as PlanDetail, b as PlanType, S as SUBSCRIPTION_PERIODS, c as SubscribeResult, d as SubscriptionConfig, e as SubscriptionDetail, f as SubscriptionManager, g as SubscriptionPeriod, Z as ZERO_ADDRESS, h as guardSubscription } from './subscription-DD5RHSzb.mjs';
 export { R as ReputationConfig, a as ReputationFeedback, b as ReputationFlavor, c as ReputationRegistry, d as ReputationSummary } from './reputation-BdaT2Izy.mjs';
@@ -258,4 +258,32 @@ declare class CentralAgentClient {
     }>;
 }
 
-export { type ActoraChainEvent, type ActoraEventType, CONFIG_VERSION, CentralAgentClient, type CentralAgentClientOptions, type CentralAgentListFilters, type CentralAgentSummary, type CentralPlan, type CentralPlanRow, type CentralSubscription, type CreateCentralAgentInput, type CreateCentralPlanInput, type EventListenerOptions, type MCPCallResult, MCPConnector, type MCPConnectorConfig, type MCPTool, MCP_VERSION, McpConnection, REGISTRY_VERSION, type UpdateCentralAgentInput, subscribeToEvents };
+type UrlSafetyCode = 'empty' | 'too_long' | 'invalid_url' | 'protocol' | 'credentials' | 'loopback' | 'private_host' | 'metadata' | 'dns_failed' | 'redirect';
+interface UrlSafetyOptions {
+    /** 允许 http://（默认 false；loopback / 私网放行时自动允许 http） */
+    allowHttp?: boolean;
+    /** 允许回环地址（127.0.0.0/8、::1、localhost），默认 false */
+    allowLoopback?: boolean;
+    /** 允许私网 / link-local / CGNAT 等非公网段（默认 false；元数据地址仍拒绝） */
+    allowPrivateNetwork?: boolean;
+}
+declare class UrlSafetyError extends Error {
+    readonly code: UrlSafetyCode;
+    constructor(code: UrlSafetyCode, message: string);
+}
+
+/** 全局放行策略（进程内生效）。默认全拒绝；只应显式用于自托管 / 本地开发。 */
+declare function setUrlSafetyPolicy(next?: UrlSafetyOptions): void;
+/** 读取当前全局策略（返回副本，避免外部篡改）。 */
+declare function getUrlSafetyPolicy(): Required<UrlSafetyOptions>;
+/** 恢复默认全拒绝策略（测试或临时放行后复位用）。 */
+declare function resetUrlSafetyPolicy(): void;
+/**
+ * 校验收站 URL；不通过抛 `UrlSafetyError`（带 `code`）。
+ *
+ * 单次调用传入的 options 覆盖全局策略；未传的字段沿用全局策略。
+ * 通过返回规范化后的 URL。
+ */
+declare function assertSafeUrl(input: unknown, options?: UrlSafetyOptions): URL;
+
+export { type ActoraChainEvent, type ActoraEventType, CONFIG_VERSION, CentralAgentClient, type CentralAgentClientOptions, type CentralAgentListFilters, type CentralAgentSummary, type CentralPlan, type CentralPlanRow, type CentralSubscription, type CreateCentralAgentInput, type CreateCentralPlanInput, type EventListenerOptions, type MCPCallResult, MCPConnector, type MCPConnectorConfig, type MCPTool, MCP_VERSION, McpConnection, REGISTRY_VERSION, type UpdateCentralAgentInput, type UrlSafetyCode, UrlSafetyError, type UrlSafetyOptions, assertSafeUrl, getUrlSafetyPolicy, resetUrlSafetyPolicy, setUrlSafetyPolicy, subscribeToEvents };

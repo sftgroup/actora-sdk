@@ -6,6 +6,7 @@
 // ---------------------------------------------------------------------------
 
 import type { McpConnection } from '../core/types'
+import { safeFetch } from '../internal/safe-fetch'
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -100,7 +101,7 @@ export class MCPConnector {
       headers['X-Timestamp'] = String(this.config.timestamp)
     }
 
-    const res = await fetch(this.config.url, {
+    const res = await safeFetch(this.config.url, {
       method: 'POST',
       headers,
       body: JSON.stringify({

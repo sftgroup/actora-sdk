@@ -1436,7 +1436,7 @@ var version2;
 var init_version2 = __esm({
   "node_modules/viem/_esm/errors/version.js"() {
     "use strict";
-    version2 = "2.55.2";
+    version2 = "2.57.5";
   }
 });
 
@@ -1797,7 +1797,7 @@ function hexToBigInt(hex, opts = {}) {
   const value = BigInt(hex);
   if (!signed)
     return value;
-  const size2 = (hex.length - 2) / 2;
+  const size2 = Math.ceil((hex.length - 2) / 2);
   const max = (1n << BigInt(size2) * 8n - 1n) - 1n;
   if (value <= max)
     return value;
@@ -2054,7 +2054,7 @@ function normalizeSignature(signature) {
       continue;
     }
     if (char === " ") {
-      if (signature[i - 1] !== "," && current !== "," && current !== ",(") {
+      if (!current.endsWith(",") && !current.endsWith("(")) {
         current = "";
         active = false;
       }
@@ -2436,7 +2436,7 @@ var init_cursor2 = __esm({
 function bytesToBigInt2(bytes, opts = {}) {
   if (typeof opts.size !== "undefined")
     assertSize(bytes, { size: opts.size });
-  const hex = bytesToHex2(bytes, opts);
+  const hex = bytesToHex2(bytes);
   return hexToBigInt(hex, opts);
 }
 function bytesToBool(bytes_, opts = {}) {
@@ -2452,7 +2452,7 @@ function bytesToBool(bytes_, opts = {}) {
 function bytesToNumber(bytes, opts = {}) {
   if (typeof opts.size !== "undefined")
     assertSize(bytes, { size: opts.size });
-  const hex = bytesToHex2(bytes, opts);
+  const hex = bytesToHex2(bytes);
   return hexToNumber(hex, opts);
 }
 function bytesToString(bytes_, opts = {}) {
@@ -2647,7 +2647,7 @@ function decodeString(cursor, { staticPosition }) {
     return ["", 32];
   }
   const data = cursor.readBytes(length, 32);
-  const value = bytesToString(trim(data));
+  const value = bytesToString(data);
   cursor.setPosition(staticPosition + 32);
   return [value, 32];
 }
@@ -2675,7 +2675,6 @@ var init_decodeAbiParameters = __esm({
     init_cursor2();
     init_size();
     init_slice();
-    init_trim();
     init_fromBytes();
     init_toBytes();
     init_toHex();
@@ -2719,6 +2718,8 @@ __export(index_exports, {
   DEFAULT_EIP712_TYPES: () => DEFAULT_EIP712_TYPES,
   DEFAULT_PRF_SALT: () => DEFAULT_PRF_SALT,
   FactExtractor: () => FactExtractor,
+  GatewayConfigClient: () => GatewayConfigClient,
+  GatewayEndpointClient: () => GatewayEndpointClient,
   GatewayProvider: () => GatewayProvider,
   HttpTraceEmitter: () => HttpTraceEmitter,
   IPFSFetcher: () => IPFSFetcher,
@@ -2750,10 +2751,12 @@ __export(index_exports, {
   SubscriptionPayments: () => SubscriptionPayments,
   TenantPlanPayments: () => TenantPlanPayments,
   ToolExecutor: () => ToolExecutor,
+  UrlSafetyError: () => UrlSafetyError,
   X402Client: () => import_payments3.X402Client,
   ZERO_ADDRESS: () => ZERO_ADDRESS,
   aesDecrypt: () => aesDecrypt,
   aesEncrypt: () => aesEncrypt,
+  assertSafeUrl: () => assertSafeUrl,
   buildPayloadKeyTypedData: () => buildPayloadKeyTypedData,
   buildPlatformTools: () => buildPlatformTools,
   buildSystemPrompt: () => buildSystemPrompt,
@@ -2786,6 +2789,7 @@ __export(index_exports, {
   getPrfCapability: () => getPrfCapability,
   getPublicKey: () => getPublicKey,
   getSettlementDomain: () => getSettlementDomain,
+  getUrlSafetyPolicy: () => getUrlSafetyPolicy,
   guardSubscription: () => guardSubscription,
   hexToBytes: () => import_utils.hexToBytes,
   isDerivationMode: () => isDerivationMode,
@@ -2796,7 +2800,9 @@ __export(index_exports, {
   randomBytes: () => randomBytes,
   readPayloadKeyCredential: () => readPayloadKeyCredential,
   readPayloadKeyMode: () => readPayloadKeyMode,
+  resetUrlSafetyPolicy: () => resetUrlSafetyPolicy,
   serializePayloadKeyCredential: () => serializePayloadKeyCredential,
+  setUrlSafetyPolicy: () => setUrlSafetyPolicy,
   signSettlementProof: () => signSettlementProof,
   sleep: () => sleep,
   submitSettlement: () => submitSettlement,
@@ -3229,6 +3235,171 @@ function subscribeToEvents(publicClient, options) {
 init_crypto();
 init_crypto();
 
+// src/internal/url-safety-core.ts
+var URL_SAFETY_MAX_LENGTH = 2048;
+var UrlSafetyError = class extends Error {
+  code;
+  constructor(code, message) {
+    super(message);
+    this.name = "UrlSafetyError";
+    this.code = code;
+  }
+};
+var BLOCKED_SUFFIXES = [".localhost", ".local", ".internal", ".lan", ".home.arpa"];
+var METADATA_HOSTS = /* @__PURE__ */ new Set(["metadata.google.internal", "metadata", "instance-data"]);
+function isIpv4(host) {
+  return /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+}
+function classifyIpv4(ip) {
+  const parts = ip.split(".").map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+    return "private";
+  }
+  const a = parts[0] ?? 0;
+  const b = parts[1] ?? 0;
+  if (ip === "169.254.169.254") return "metadata";
+  if (a === 127) return "loopback";
+  if (a === 0 || a === 10) return "private";
+  if (a === 169 && b === 254) return "private";
+  if (a === 172 && b >= 16 && b <= 31) return "private";
+  if (a === 192 && b === 168) return "private";
+  if (a === 100 && b >= 64 && b <= 127) return "private";
+  if (a === 198 && (b === 18 || b === 19)) return "private";
+  if (a >= 224) return "private";
+  return "public";
+}
+function normalizeIpLiteral(host) {
+  const value = host.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  return isIpv4(value) || value.includes(":") ? value : null;
+}
+function classifyEmbeddedIpv4(hiHex, loHex) {
+  const hi = parseInt(hiHex ?? "", 16);
+  const lo = parseInt(loHex ?? "", 16);
+  if (!Number.isFinite(hi) || !Number.isFinite(lo)) return "private";
+  return classifyIpv4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+}
+function classifyIp(ip) {
+  const value = ip.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (isIpv4(value)) return classifyIpv4(value);
+  if (!value.includes(":")) return "private";
+  if (value === "169.254.169.254" || value === "fd00:ec2::254") return "metadata";
+  if (value === "::1") return "loopback";
+  if (value === "::") return "private";
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(value);
+  if (mapped) return classifyIpv4(mapped[1] ?? "");
+  const mappedHex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(value);
+  if (mappedHex) return classifyEmbeddedIpv4(mappedHex[1], mappedHex[2]);
+  if (/^f[cd][0-9a-f]{2}:/.test(value)) return "private";
+  if (/^fe[89ab][0-9a-f]:/.test(value)) return "private";
+  if (/^ff[0-9a-f]{2}:/.test(value)) return "private";
+  const nat64 = /^64:ff9b::([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(value);
+  if (nat64) return classifyEmbeddedIpv4(nat64[1], nat64[2]);
+  const sixToFour = /^2002:([0-9a-f]{1,4}):([0-9a-f]{1,4})(?::|$)/.exec(value);
+  if (sixToFour) return classifyEmbeddedIpv4(sixToFour[1], sixToFour[2]);
+  if (/^2001:0:/.test(value) || /^2001:db8:/.test(value)) return "private";
+  if (/^[23][0-9a-f]{0,3}:/.test(value)) return "public";
+  return "private";
+}
+function isLoopbackHost(host) {
+  const value = host.trim().toLowerCase();
+  if (value === "localhost" || value.endsWith(".localhost")) return true;
+  return classifyIp(value) === "loopback";
+}
+function inspectUrl(input, options = {}) {
+  const allowPrivate = options.allowPrivateNetwork === true;
+  const allowLoopback = allowPrivate || options.allowLoopback === true;
+  const allowHttp = allowPrivate || options.allowHttp === true;
+  const raw = typeof input === "string" ? input.trim() : input instanceof URL ? input.toString() : "";
+  if (!raw) return { ok: false, code: "empty", message: "URL \u4E0D\u80FD\u4E3A\u7A7A" };
+  if (raw.length > URL_SAFETY_MAX_LENGTH) {
+    return { ok: false, code: "too_long", message: `URL \u957F\u5EA6\u4E0D\u80FD\u8D85\u8FC7 ${URL_SAFETY_MAX_LENGTH}` };
+  }
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return { ok: false, code: "invalid_url", message: "URL \u4E0D\u5408\u6CD5" };
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return { ok: false, code: "protocol", message: "\u4EC5\u5141\u8BB8 http(s) \u51FA\u7AD9 URL" };
+  }
+  if (url.username || url.password) {
+    return { ok: false, code: "credentials", message: "URL \u4E0D\u5141\u8BB8\u5185\u5D4C\u51ED\u8BC1" };
+  }
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return { ok: false, code: "invalid_url", message: "URL \u7F3A\u5C11\u4E3B\u673A\u540D" };
+  const ip = normalizeIpLiteral(host);
+  const ipKind = ip ? classifyIp(ip) : "public";
+  if (METADATA_HOSTS.has(host) || ipKind === "metadata") {
+    return { ok: false, code: "metadata", message: "URL \u4E0D\u5141\u8BB8\u6307\u5411\u4E91\u5143\u6570\u636E\u5730\u5740" };
+  }
+  if (isLoopbackHost(host) && !allowLoopback) {
+    return { ok: false, code: "loopback", message: "URL \u4E0D\u5141\u8BB8\u6307\u5411\u56DE\u73AF\u5730\u5740" };
+  }
+  if (BLOCKED_SUFFIXES.some((suffix) => host.endsWith(suffix))) {
+    return { ok: false, code: "private_host", message: "URL \u4E0D\u5141\u8BB8\u6307\u5411\u5185\u7F51\u4E3B\u673A\u540D" };
+  }
+  if (ipKind === "private" && !allowPrivate) {
+    return { ok: false, code: "private_host", message: "URL \u4E0D\u5141\u8BB8\u6307\u5411\u79C1\u7F51\u5730\u5740" };
+  }
+  if (url.protocol === "http:" && !allowHttp) {
+    const localOk = allowLoopback && (ipKind === "loopback" || isLoopbackHost(host));
+    if (!localOk) {
+      return { ok: false, code: "protocol", message: "URL \u5FC5\u987B\u4F7F\u7528 https://" };
+    }
+  }
+  return { ok: true, url, host, isIpLiteral: ip !== null, ipKind };
+}
+
+// src/internal/url-safety.ts
+var DEFAULT_POLICY = {
+  allowHttp: false,
+  allowLoopback: false,
+  allowPrivateNetwork: false
+};
+var policy = { ...DEFAULT_POLICY };
+function setUrlSafetyPolicy(next = {}) {
+  policy = { ...policy, ...next };
+}
+function getUrlSafetyPolicy() {
+  return { ...policy };
+}
+function resetUrlSafetyPolicy() {
+  policy = { ...DEFAULT_POLICY };
+}
+function assertSafeUrl(input, options = {}) {
+  const inspection = inspectUrl(input, {
+    allowHttp: options.allowHttp ?? policy.allowHttp,
+    allowLoopback: options.allowLoopback ?? policy.allowLoopback,
+    allowPrivateNetwork: options.allowPrivateNetwork ?? policy.allowPrivateNetwork
+  });
+  if (!inspection.ok) throw new UrlSafetyError(inspection.code, inspection.message);
+  return inspection.url;
+}
+
+// src/internal/safe-fetch.ts
+var MAX_REDIRECTS = 5;
+var REDIRECT_STATUSES = /* @__PURE__ */ new Set([301, 302, 303, 307, 308]);
+async function safeFetch(input, init, options) {
+  let target = assertSafeUrl(input, options);
+  for (let hop = 0; ; hop++) {
+    const res = await fetch(target.href, { ...init, redirect: "manual" });
+    if (!REDIRECT_STATUSES.has(res.status)) return res;
+    const location2 = res.headers.get("location");
+    if (!location2) return res;
+    if (hop >= MAX_REDIRECTS) {
+      throw new UrlSafetyError("redirect", `\u91CD\u5B9A\u5411\u6B21\u6570\u8D85\u8FC7\u4E0A\u9650 ${MAX_REDIRECTS}`);
+    }
+    let next;
+    try {
+      next = new URL(location2, target);
+    } catch {
+      throw new UrlSafetyError("redirect", "\u91CD\u5B9A\u5411\u76EE\u6807 URL \u4E0D\u5408\u6CD5");
+    }
+    target = assertSafeUrl(next, options);
+  }
+}
+
 // src/registry/ipfs-fetcher.ts
 var IPFSFetcher = class {
   gateway;
@@ -3329,7 +3500,7 @@ var IPFSFetcher = class {
   }
   async _fetchFrom(cid, gateway, timeoutMs) {
     const url = `https://${gateway}/ipfs/${cid}`;
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(timeoutMs)
     });
@@ -3503,7 +3674,7 @@ var AgentRunner = class {
     const timestamp = Math.floor(Date.now() / 1e3);
     const message = `actora:mcp:${toolName}:${timestamp}`;
     const signature = await this.wallet.signMessage(message);
-    const res = await fetch(endpoint, {
+    const res = await safeFetch(endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -4661,7 +4832,7 @@ async function executePlatformTool(toolName, args, ctx) {
         if (args.temperature !== void 0) body.temperature = args.temperature;
         if (args.max_tokens) body.max_tokens = args.max_tokens;
         if (args.tenantKeyId) body.tenant_key_id = args.tenantKeyId;
-        const res = await fetch(`${ctx.gatewayUrl}/api/v1/chat/completions`, {
+        const res = await safeFetch(`${ctx.gatewayUrl}/api/v1/chat/completions`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
@@ -4673,28 +4844,28 @@ async function executePlatformTool(toolName, args, ctx) {
       }
       case "actora_gateway_tenant_me": {
         if (!ctx.gatewayUrl || !ctx.gatewayToken) throw new Error("Gateway not configured");
-        const res = await fetch(`${ctx.gatewayUrl}/api/v1/tenant/me`, {
+        const res = await safeFetch(`${ctx.gatewayUrl}/api/v1/tenant/me`, {
           headers: { "Authorization": `Bearer ${ctx.gatewayToken}` }
         });
         return res.json();
       }
       case "actora_gateway_tenant_usage": {
         if (!ctx.gatewayUrl || !ctx.gatewayToken) throw new Error("Gateway not configured");
-        const res = await fetch(`${ctx.gatewayUrl}/api/v1/tenant/usage?days=${args.days ?? 30}`, {
+        const res = await safeFetch(`${ctx.gatewayUrl}/api/v1/tenant/usage?days=${args.days ?? 30}`, {
           headers: { "Authorization": `Bearer ${ctx.gatewayToken}` }
         });
         return res.json();
       }
       case "actora_gateway_tenant_keys": {
         if (!ctx.gatewayUrl || !ctx.gatewayToken) throw new Error("Gateway not configured");
-        const res = await fetch(`${ctx.gatewayUrl}/api/v1/tenant/keys`, {
+        const res = await safeFetch(`${ctx.gatewayUrl}/api/v1/tenant/keys`, {
           headers: { "Authorization": `Bearer ${ctx.gatewayToken}` }
         });
         return res.json();
       }
       case "actora_gateway_models": {
         if (!ctx.gatewayUrl || !ctx.gatewayToken) throw new Error("Gateway not configured");
-        const res = await fetch(`${ctx.gatewayUrl}/api/v1/tenant/models`, {
+        const res = await safeFetch(`${ctx.gatewayUrl}/api/v1/tenant/models`, {
           headers: { "Authorization": `Bearer ${ctx.gatewayToken}` }
         });
         return res.json();
@@ -4721,6 +4892,7 @@ async function executePlatformTool(toolName, args, ctx) {
       }
       case "actora_ipfs_get_url": {
         const gateway = args.gateway ?? "https://ipfs.io";
+        assertSafeUrl(gateway);
         return { url: `${gateway}/ipfs/${args.cid}` };
       }
       default:
@@ -4841,7 +5013,7 @@ var A2ADaemon = class extends import_events2.EventEmitter {
     let gatewayOutput;
     if (this.config.gatewayUrl) {
       try {
-        const res = await fetch(
+        const res = await safeFetch(
           `${this.config.gatewayUrl}/api/v1/a2a/task-result/${task.taskId}`
         );
         if (res.ok) {
@@ -4904,7 +5076,7 @@ var OpenAIProvider = class {
     });
     let response;
     try {
-      response = await fetch(endpoint, {
+      response = await safeFetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -5040,7 +5212,7 @@ var GatewayProvider = class {
     if (this.config.tenantKeyId) body.tenant_key_id = this.config.tenantKeyId;
     let response;
     try {
-      response = await fetch(endpoint, {
+      response = await safeFetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -6862,7 +7034,7 @@ var SubscriptionPayments = class {
     const base = (this.config.gatewayUrl ?? "").replace(/\/$/, "");
     const headers = { ...init?.headers };
     if (this.config.accessToken) headers.Authorization = `Bearer ${this.config.accessToken}`;
-    const resp = await fetch(`${base}${path}`, { ...init, headers });
+    const resp = await safeFetch(`${base}${path}`, { ...init, headers });
     if (!resp.ok) {
       let message = `Gateway request failed (${resp.status}): ${path}`;
       try {
@@ -6920,7 +7092,7 @@ var TenantPlanPayments = class {
     const base = (this.config.gatewayUrl ?? "").replace(/\/$/, "");
     const headers = { ...init?.headers };
     if (this.config.accessToken) headers.Authorization = `Bearer ${this.config.accessToken}`;
-    const resp = await fetch(`${base}${path}`, { ...init, headers });
+    const resp = await safeFetch(`${base}${path}`, { ...init, headers });
     if (!resp.ok) {
       let message = `Gateway request failed (${resp.status}): ${path}`;
       try {
@@ -6944,7 +7116,7 @@ async function request(baseUrl, path, init, accessToken) {
     ...init?.headers ?? {}
   };
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-  const resp = await fetch(`${base}${path}`, { ...init, headers });
+  const resp = await safeFetch(`${base}${path}`, { ...init, headers });
   if (!resp.ok) {
     let message = `Payments request failed (${resp.status}): ${path}`;
     try {
@@ -7335,7 +7507,7 @@ var MCPConnector = class _MCPConnector {
     if (this.config.timestamp) {
       headers["X-Timestamp"] = String(this.config.timestamp);
     }
-    const res = await fetch(this.config.url, {
+    const res = await safeFetch(this.config.url, {
       method: "POST",
       headers,
       body: JSON.stringify({
@@ -7736,6 +7908,118 @@ var KEY_BY_CHAIN_ID = {
   [CHAIN_DEFS.sepolia.chainId]: "sepolia"
 };
 
+// src/passport/passport-client.ts
+var PassportApiError = class extends Error {
+  constructor(code, status, message) {
+    super(message ?? code);
+    this.code = code;
+    this.status = status;
+    this.name = "PassportApiError";
+  }
+  code;
+  status;
+};
+function qs(params) {
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== void 0 && v !== "") search.set(k, String(v));
+  }
+  const s = search.toString();
+  return s ? `?${s}` : "";
+}
+var PassportClient = class {
+  constructor(opts) {
+    this.opts = opts;
+  }
+  opts;
+  get base() {
+    return this.opts.baseUrl.replace(/\/$/, "");
+  }
+  async call(path, init, requireAuth = false) {
+    const headers = {
+      ...init?.headers ?? {}
+    };
+    if (init?.body !== void 0) headers["Content-Type"] = "application/json";
+    if (this.opts.apiKey) headers["X-Api-Key"] = this.opts.apiKey;
+    if (this.opts.accessToken) headers.Authorization = `Bearer ${this.opts.accessToken}`;
+    if (requireAuth && !this.opts.accessToken && !this.opts.apiKey) {
+      throw new PassportApiError("UNAUTHORIZED", 401);
+    }
+    const res = await safeFetch(`${this.base}${path}`, { ...init, headers });
+    if (!res.ok) {
+      let code = `HTTP_${res.status}`;
+      let message;
+      try {
+        const body = await res.json();
+        if (body.code) code = body.code;
+        else if (body.error) code = body.error;
+        message = body.message;
+      } catch {
+      }
+      throw new PassportApiError(code, res.status, message);
+    }
+    return res.json();
+  }
+  // ── 护照（描述 / 端点 / 声誉）─────────────────────────────────────────────
+  /** `chain` 缺省时由网关跨链解析（central → bsc → ethereum → base）。 */
+  getAgent(agentId, chain) {
+    return this.call(`/api/v1/agents/${agentId}${qs({ chain })}`);
+  }
+  // ── 回执 ────────────────────────────────────────────────────────────────
+  /** 单张回执 + 平台验签结果（公开）。 */
+  getReceipt(receiptId) {
+    return this.call(`/api/v1/receipts/${encodeURIComponent(receiptId)}`);
+  }
+  /** 回执列表：`chain` / `agentId` / `subject` 至少给一个，否则网关 400。 */
+  async listReceipts(filter) {
+    const body = await this.call(
+      `/api/v1/receipts${qs({
+        chain: filter.chain,
+        agentId: filter.agentId,
+        subject: filter.subject,
+        before: filter.before,
+        limit: filter.limit
+      })}`
+    );
+    return body.receipts ?? [];
+  }
+  // ── 收款地址 ─────────────────────────────────────────────────────────────
+  getPayout(chain, agentId) {
+    return this.call(`/api/v1/agents/${chain}/${agentId}/payout`);
+  }
+  /**
+   * 设置 / 清除收款地址（仅 owner）。
+   * @param payoutAddress null = 撤回收款意图，此后该 agent 不再生成 402。
+   */
+  setPayout(chain, agentId, payoutAddress) {
+    return this.call(
+      `/api/v1/agents/${chain}/${agentId}/payout`,
+      { method: "PUT", body: JSON.stringify({ payoutAddress }) },
+      true
+    );
+  }
+  // ── Webhook ──────────────────────────────────────────────────────────────
+  async listWebhooks() {
+    const body = await this.call("/api/v1/webhooks", void 0, true);
+    return body.endpoints ?? [];
+  }
+  createWebhook(input) {
+    return this.call(
+      "/api/v1/webhooks",
+      { method: "POST", body: JSON.stringify(input) },
+      true
+    );
+  }
+  async revokeWebhook(id) {
+    await this.call(`/api/v1/webhooks/${encodeURIComponent(id)}`, { method: "DELETE" }, true);
+  }
+  // ── 一源多发 ─────────────────────────────────────────────────────────────
+  /** 各平台物料；`blocked` 的条目带 `reason`（不发外部请求）。 */
+  getPublishPlan(chain, agentId) {
+    return this.call(`/api/v1/agents/${chain}/${agentId}/publish-plan`);
+  }
+};
+
 // src/config/config.ts
 var CONFIG_ABI = {
   setConfig: {
@@ -7760,7 +8044,6 @@ var CONFIG_ABI = {
     type: "function"
   }
 };
-var NOT_DEPLOYED = "0x0000000000000000000000000000000000000000";
 var CONTRACTS_BY_KEY = {
   // Sepolia Testnet
   // v3 (deployed 2026-07-13): platformFee=250bps(2.5%), ReentrancyGuard, audit fixes
@@ -7768,9 +8051,7 @@ var CONTRACTS_BY_KEY = {
     identityRegistry: "0xe94ad380d3F8d08a7590eda0C84f354a93F96e5F",
     subscriptionManager: "0xC15fE80b9d800abb72121F353a6ae6d6E9077E63",
     a2aProtocolRegistry: "0x309C7447d89f3087A9924BB686d88df020F7e9cB",
-    reputationRegistry: "0xeb6B410ea71b8d9dA0c96f6A91d35027CE143DC9",
-    configurationRegistry: NOT_DEPLOYED,
-    multiEndpointRegistry: NOT_DEPLOYED
+    reputationRegistry: "0xeb6B410ea71b8d9dA0c96f6A91d35027CE143DC9"
   },
   // BNB Smart Chain (BSC) Mainnet
   // Chain ID 56, EIP-1559, gas token BNB
@@ -7782,27 +8063,21 @@ var CONTRACTS_BY_KEY = {
     identityRegistry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
     subscriptionManager: "0x5a36150C5865B4dA16218724a1c5668561E4d981",
     a2aProtocolRegistry: "0x97cad48D250C00A394449A5E613773e82b20089D",
-    reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
-    configurationRegistry: NOT_DEPLOYED,
-    multiEndpointRegistry: NOT_DEPLOYED
+    reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63"
   },
   // ── Ethereum Mainnet — 已开通（付费层 2026-10-24 换代，block 26259798）──
   ethereum: {
     identityRegistry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
     subscriptionManager: "0xF3D14ac4D51BC4B7354838af3137248476D540BD",
     a2aProtocolRegistry: "0x5a36150C5865B4dA16218724a1c5668561E4d981",
-    reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
-    configurationRegistry: NOT_DEPLOYED,
-    multiEndpointRegistry: NOT_DEPLOYED
+    reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63"
   },
   // ── Base — 已开通（付费层 2026-10-24 换代，block 53011518）──
   base: {
     identityRegistry: "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
     subscriptionManager: "0x41A42cDe1bd7AA39a9beB3745Ae08f50e8656B36",
     a2aProtocolRegistry: "0x88cce24854505e2d3DC8625a0Bf27Cca10f901C1",
-    reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63",
-    configurationRegistry: NOT_DEPLOYED,
-    multiEndpointRegistry: NOT_DEPLOYED
+    reputationRegistry: "0x8004BAa17C55a88189AE136b182e5fdA19dE9b63"
   }
 };
 var RPC_BY_KEY = {
@@ -7868,6 +8143,17 @@ var ConfigurationRegistry = class {
       map[key] = hexToString(value);
     }
     return map;
+  }
+};
+var GatewayConfigClient = class {
+  passport;
+  constructor(opts) {
+    this.passport = new PassportClient(opts);
+  }
+  /** 读取 Agent 的 spec 快照；Agent 不存在或尚无 spec 时返回 null。 */
+  async getSpec(agentId, chain) {
+    const agent = await this.passport.getAgent(agentId, chain);
+    return agent.spec ?? null;
   }
 };
 
@@ -8036,6 +8322,28 @@ var MultiEndpointClient = class {
     return best?.url ?? null;
   }
 };
+var GatewayEndpointClient = class {
+  passport;
+  constructor(opts) {
+    this.passport = new PassportClient(opts);
+  }
+  /** 全部端点（含各探活状态）。 */
+  async getAllEndpoints(agentId, chain) {
+    const agent = await this.passport.getAgent(agentId, chain);
+    return agent.endpoints ?? [];
+  }
+  /** 仅返回探活为 live 的端点。 */
+  async getActiveEndpoints(agentId, chain) {
+    const endpoints = await this.getAllEndpoints(agentId, chain);
+    return endpoints.filter((e) => e.status === "live");
+  }
+  /** 优先返回 live 的 MCP 端点 URL；没有则返回 null。 */
+  async getBestMCPUrl(agentId, chain) {
+    const endpoints = await this.getActiveEndpoints(agentId, chain);
+    const mcp = endpoints.find((e) => e.kind === "mcp");
+    return mcp?.url ?? null;
+  }
+};
 
 // src/ipfs/ipfs-uploader.ts
 var IPFSUploader = class _IPFSUploader {
@@ -8129,7 +8437,7 @@ var IPFSUploader = class _IPFSUploader {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(body);
     }
-    const res = await fetch(url, {
+    const res = await safeFetch(url, {
       method: "POST",
       headers,
       body,
@@ -8182,7 +8490,7 @@ var HttpTraceEmitter = class {
       clearTimeout(this.timer);
       this.timer = null;
     }
-    fetch(this.endpoint, {
+    safeFetch(this.endpoint, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -8470,7 +8778,7 @@ var ConversationClient = class {
     try {
       const payload = { ...params };
       delete payload.idempotencyKey;
-      const res = await fetch(`${this.baseUrl}/api/v1/agent/runs`, {
+      const res = await safeFetch(`${this.baseUrl}/api/v1/agent/runs`, {
         method: "POST",
         headers,
         body: JSON.stringify(payload),
@@ -8562,7 +8870,7 @@ var ConversationClient = class {
    * callers should degrade to single-turn `chat()` in that case.
    */
   async getCapabilities() {
-    const res = await fetch(`${this.baseUrl}/api/v1/tenant/me`, { headers: this._headers() });
+    const res = await safeFetch(`${this.baseUrl}/api/v1/tenant/me`, { headers: this._headers() });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new ConversationTaskError(res.status, body?.error || `Capability lookup failed (HTTP ${res.status})`);
@@ -8576,7 +8884,7 @@ var ConversationClient = class {
    * Create a session (dialog container that owns many tasks). Idempotent.
    */
   async createSession(params) {
-    const res = await fetch(`${this.baseUrl}/api/v1/sessions`, {
+    const res = await safeFetch(`${this.baseUrl}/api/v1/sessions`, {
       method: "POST",
       headers: this._headers(),
       body: JSON.stringify(params)
@@ -8595,7 +8903,7 @@ var ConversationClient = class {
   async createTask(params) {
     const headers = this._headers();
     if (params.endUserId) headers["X-End-User-Id"] = params.endUserId;
-    const res = await fetch(`${this.baseUrl}/api/v1/sessions/${params.sessionId}/tasks`, {
+    const res = await safeFetch(`${this.baseUrl}/api/v1/sessions/${params.sessionId}/tasks`, {
       method: "POST",
       headers,
       body: JSON.stringify(params)
@@ -8612,7 +8920,7 @@ var ConversationClient = class {
   }
   /** Fetch a single task by id. */
   async getTask(taskId) {
-    const res = await fetch(`${this.baseUrl}/api/v1/tasks/${taskId}`, { headers: this._headers() });
+    const res = await safeFetch(`${this.baseUrl}/api/v1/tasks/${taskId}`, { headers: this._headers() });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new ConversationTaskError(res.status, body?.error || `Task lookup failed (HTTP ${res.status})`, body?.code);
@@ -8621,7 +8929,7 @@ var ConversationClient = class {
   }
   /** List tasks of a session. */
   async listTasks(sessionId) {
-    const res = await fetch(`${this.baseUrl}/api/v1/sessions/${sessionId}/tasks`, { headers: this._headers() });
+    const res = await safeFetch(`${this.baseUrl}/api/v1/sessions/${sessionId}/tasks`, { headers: this._headers() });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new ConversationTaskError(res.status, body?.error || `Task list failed (HTTP ${res.status})`, body?.code);
@@ -8630,7 +8938,7 @@ var ConversationClient = class {
   }
   /** Cancel a task (queued → cancelled directly, running → aborted). */
   async cancelTask(taskId) {
-    const res = await fetch(`${this.baseUrl}/api/v1/tasks/${taskId}`, {
+    const res = await safeFetch(`${this.baseUrl}/api/v1/tasks/${taskId}`, {
       method: "DELETE",
       headers: this._headers()
     });
@@ -8643,7 +8951,7 @@ var ConversationClient = class {
   // ── A2A delegated tasks ─────────────────────────────────────────────────
   /** Fetch an A2A delegated-task result row (`a2a_task_results`). */
   async getA2ATaskResult(taskId) {
-    const res = await fetch(`${this.baseUrl}/api/v1/a2a/task-result/${taskId}`, { headers: this._headers() });
+    const res = await safeFetch(`${this.baseUrl}/api/v1/a2a/task-result/${taskId}`, { headers: this._headers() });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new ConversationTaskError(
@@ -8772,118 +9080,6 @@ async function verifyExecutionProof(baseUrl, proof, accessToken) {
     accessToken
   );
 }
-
-// src/passport/passport-client.ts
-var PassportApiError = class extends Error {
-  constructor(code, status, message) {
-    super(message ?? code);
-    this.code = code;
-    this.status = status;
-    this.name = "PassportApiError";
-  }
-  code;
-  status;
-};
-function qs(params) {
-  const search = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) {
-    if (v !== void 0 && v !== "") search.set(k, String(v));
-  }
-  const s = search.toString();
-  return s ? `?${s}` : "";
-}
-var PassportClient = class {
-  constructor(opts) {
-    this.opts = opts;
-  }
-  opts;
-  get base() {
-    return this.opts.baseUrl.replace(/\/$/, "");
-  }
-  async call(path, init, requireAuth = false) {
-    const headers = {
-      ...init?.headers ?? {}
-    };
-    if (init?.body !== void 0) headers["Content-Type"] = "application/json";
-    if (this.opts.apiKey) headers["X-Api-Key"] = this.opts.apiKey;
-    if (this.opts.accessToken) headers.Authorization = `Bearer ${this.opts.accessToken}`;
-    if (requireAuth && !this.opts.accessToken && !this.opts.apiKey) {
-      throw new PassportApiError("UNAUTHORIZED", 401);
-    }
-    const res = await fetch(`${this.base}${path}`, { ...init, headers });
-    if (!res.ok) {
-      let code = `HTTP_${res.status}`;
-      let message;
-      try {
-        const body = await res.json();
-        if (body.code) code = body.code;
-        else if (body.error) code = body.error;
-        message = body.message;
-      } catch {
-      }
-      throw new PassportApiError(code, res.status, message);
-    }
-    return res.json();
-  }
-  // ── 护照（描述 / 端点 / 声誉）─────────────────────────────────────────────
-  /** `chain` 缺省时由网关跨链解析（central → bsc → ethereum → base）。 */
-  getAgent(agentId, chain) {
-    return this.call(`/api/v1/agents/${agentId}${qs({ chain })}`);
-  }
-  // ── 回执 ────────────────────────────────────────────────────────────────
-  /** 单张回执 + 平台验签结果（公开）。 */
-  getReceipt(receiptId) {
-    return this.call(`/api/v1/receipts/${encodeURIComponent(receiptId)}`);
-  }
-  /** 回执列表：`chain` / `agentId` / `subject` 至少给一个，否则网关 400。 */
-  async listReceipts(filter) {
-    const body = await this.call(
-      `/api/v1/receipts${qs({
-        chain: filter.chain,
-        agentId: filter.agentId,
-        subject: filter.subject,
-        before: filter.before,
-        limit: filter.limit
-      })}`
-    );
-    return body.receipts ?? [];
-  }
-  // ── 收款地址 ─────────────────────────────────────────────────────────────
-  getPayout(chain, agentId) {
-    return this.call(`/api/v1/agents/${chain}/${agentId}/payout`);
-  }
-  /**
-   * 设置 / 清除收款地址（仅 owner）。
-   * @param payoutAddress null = 撤回收款意图，此后该 agent 不再生成 402。
-   */
-  setPayout(chain, agentId, payoutAddress) {
-    return this.call(
-      `/api/v1/agents/${chain}/${agentId}/payout`,
-      { method: "PUT", body: JSON.stringify({ payoutAddress }) },
-      true
-    );
-  }
-  // ── Webhook ──────────────────────────────────────────────────────────────
-  async listWebhooks() {
-    const body = await this.call("/api/v1/webhooks", void 0, true);
-    return body.endpoints ?? [];
-  }
-  createWebhook(input) {
-    return this.call(
-      "/api/v1/webhooks",
-      { method: "POST", body: JSON.stringify(input) },
-      true
-    );
-  }
-  async revokeWebhook(id) {
-    await this.call(`/api/v1/webhooks/${encodeURIComponent(id)}`, { method: "DELETE" }, true);
-  }
-  // ── 一源多发 ─────────────────────────────────────────────────────────────
-  /** 各平台物料；`blocked` 的条目带 `reason`（不发外部请求）。 */
-  getPublishPlan(chain, agentId) {
-    return this.call(`/api/v1/agents/${chain}/${agentId}/publish-plan`);
-  }
-};
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {
   A2AClient,
@@ -8917,6 +9113,8 @@ var PassportClient = class {
   DEFAULT_EIP712_TYPES,
   DEFAULT_PRF_SALT,
   FactExtractor,
+  GatewayConfigClient,
+  GatewayEndpointClient,
   GatewayProvider,
   HttpTraceEmitter,
   IPFSFetcher,
@@ -8948,10 +9146,12 @@ var PassportClient = class {
   SubscriptionPayments,
   TenantPlanPayments,
   ToolExecutor,
+  UrlSafetyError,
   X402Client,
   ZERO_ADDRESS,
   aesDecrypt,
   aesEncrypt,
+  assertSafeUrl,
   buildPayloadKeyTypedData,
   buildPlatformTools,
   buildSystemPrompt,
@@ -8984,6 +9184,7 @@ var PassportClient = class {
   getPrfCapability,
   getPublicKey,
   getSettlementDomain,
+  getUrlSafetyPolicy,
   guardSubscription,
   hexToBytes,
   isDerivationMode,
@@ -8994,7 +9195,9 @@ var PassportClient = class {
   randomBytes,
   readPayloadKeyCredential,
   readPayloadKeyMode,
+  resetUrlSafetyPolicy,
   serializePayloadKeyCredential,
+  setUrlSafetyPolicy,
   signSettlementProof,
   sleep,
   submitSettlement,
